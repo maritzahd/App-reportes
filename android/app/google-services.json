@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "155277543256",
+    "project_id": "app-reportes-e6acf",
+    "storage_bucket": "app-reportes-e6acf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:155277543256:android:8d492601a50883fae6472d",
+        "android_client_info": {
+          "package_name": "com.example.reportes_ciudadanos"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "155277543256-nbgh4vmmamsl9m10mt2fhnltg5ofsqkf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDitGqVzfAZ43mT7EPMofZ3bngqGOmEUzs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "155277543256-nbgh4vmmamsl9m10mt2fhnltg5ofsqkf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
