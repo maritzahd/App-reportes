@@ -1,16 +1,53 @@
 import 'package:flutter/material.dart';
 
-/// Estatus definidos para el ciclo de vida de un reporte. puedo cambiarlos en cualquier momento.
+/// Estatus oficiales definidos para el ciclo de vida de un reporte.
 enum EstatusReporte {
-  pendiente('Pendiente', 'Reporte recién registrado.', Color(0xFFD97706)),
-  enRevision('En revisión', 'El personal está verificando el problema.', Color.fromARGB(255, 78, 96, 105)),
-  aceptado('Aceptado', 'Se confirmó que el reporte es válido.', Color.fromARGB(255, 12, 148, 163)),
-  enProceso('En proceso', 'Se está atendiendo el problema.', Color.fromARGB(207, 148, 33, 163)),
-  resuelto('Resuelto', 'El problema fue solucionado.', Color(0xFF16A34A)),
-  rechazado('Rechazado', 'El reporte fue rechazado por el personal.', Color(0xFFDC2626));
+  pendiente(
+    'pendiente',
+    'Pendiente',
+    'Reporte recién registrado.',
+    Color(0xFFD97706),
+  ),
+  enRevision(
+    'en_revision',
+    'En revisión',
+    'El personal está verificando el problema.',
+    Color(0xFF0284C7),
+  ),
+  aceptado(
+    'aceptado',
+    'Aceptado',
+    'Se confirmó que el reporte es válido.',
+    Color(0xFF087F8C),
+  ),
+  enProceso(
+    'en_proceso',
+    'En proceso',
+    'Se está atendiendo el problema.',
+    Color(0xFF7C3AED),
+  ),
+  resuelto(
+    'resuelto',
+    'Resuelto',
+    'El problema fue solucionado.',
+    Color(0xFF16A34A),
+  ),
+  rechazado(
+    'rechazado',
+    'Rechazado',
+    'El reporte fue rechazado por el personal.',
+    Color(0xFFDC2626),
+  );
 
-  const EstatusReporte(this.etiqueta, this.descripcion, this.color);
+  const EstatusReporte(
+    this.clave,
+    this.etiqueta,
+    this.descripcion,
+    this.color,
+  );
 
+  /// Valor guardado en Firestore (en minúsculas, acorde a las reglas).
+  final String clave;
   final String etiqueta;
   final String descripcion;
   final Color color;
@@ -19,7 +56,8 @@ enum EstatusReporte {
   static EstatusReporte desdeTexto(String? valor) {
     final normalizado = (valor ?? '').trim().toLowerCase();
     for (final estatus in EstatusReporte.values) {
-      if (estatus.etiqueta.toLowerCase() == normalizado ||
+      if (estatus.clave == normalizado ||
+          estatus.etiqueta.toLowerCase() == normalizado ||
           estatus.name.toLowerCase() == normalizado) {
         return estatus;
       }

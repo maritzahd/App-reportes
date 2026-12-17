@@ -94,9 +94,7 @@ class _LoginFormState extends State<LoginForm> {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    errorText: state.email.displayError != null
-                        ? 'Ingresa un correo válido'
-                        : null,
+                    errorText: state.email.mensajeError,
                   ),
                 ),
 
@@ -126,9 +124,7 @@ class _LoginFormState extends State<LoginForm> {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    errorText: state.password.displayError != null
-                        ? 'La contraseña debe tener al menos 6 caracteres'
-                        : null,
+                    errorText: state.password.mensajeError,
                   ),
                 ),
 
@@ -252,6 +248,19 @@ class _LoginFormState extends State<LoginForm> {
                               );
                           }),
                     child: const Text('Olvidé mi contraseña'),
+                  ),
+                  OutlinedButton(
+                    onPressed:
+                        !ocupado &&
+                            state.status != FormzSubmissionStatus.inProgress &&
+                            (kIsWeb ||
+                                defaultTargetPlatform == TargetPlatform.android)
+                        ? () => _action(
+                            context,
+                            context.read<AuthenticationRepository>().google,
+                          )
+                        : null,
+                    child: const Text('Entrar con Google'),
                   ),
                   TextButton(
                     onPressed:

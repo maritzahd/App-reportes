@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../authentication/repository/authentication_repository.dart';
+import '../usuarios/usuario_servicio.dart';
 
 import '../administracion/view/reportes_page.dart';
 
@@ -22,7 +23,9 @@ const _sections = <(String, IconData, String)>[
 ];
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final String rol;
+
+  const HomePage({super.key, required this.rol});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -30,6 +33,28 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool busy = false;
+
+  Permisos get permisos => Permisos(widget.rol);
+
+  bool puedeAbrir(String apartado) {
+    switch (apartado) {
+      case 'Nuevo reporte':
+      case 'Sin internet':
+        return permisos.puedeCrearReportes;
+
+      case 'Comentarios':
+        return permisos.puedeComentar;
+
+      case 'Categorías':
+        return permisos.puedeAdministrarCategorias;
+
+      case 'Estatus':
+        return permisos.puedeAdministrarEstatus;
+
+      default:
+        return true;
+    }
+  }
 
   Future<void> action(Future<void> Function() callback, String success) async {
     setState(() => busy = true);
@@ -140,6 +165,7 @@ class _HomePageState extends State<HomePage> {
                         if ((v ?? '').isEmpty) {
                           return 'Escribe tu contraseña actual';
                         }
+
                         return null;
                       },
                     ),
@@ -193,6 +219,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
+
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -280,6 +307,16 @@ class _HomePageState extends State<HomePage> {
       );
       return;
     }
+    if (!puedeAbrir(section.$1)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No tienes permisos para acceder a este apartado'),
+        ),
+      );
+
+      return;
+    }
+
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
@@ -288,6 +325,7 @@ class _HomePageState extends State<HomePage> {
             foregroundColor: Colors.white,
             title: Text(section.$1),
           ),
+
           body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -320,14 +358,39 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  String get nombreRol {
+    switch (widget.rol) {
+      case 'administrador':
+        return 'Administrador';
+
+      case 'usuario':
+        return 'Usuario registrado';
+
+      default:
+        return 'Invitado';
+    }
+  }
+
+  IconData get iconoRol {
+    switch (widget.rol) {
+      case 'administrador':
+        return Icons.admin_panel_settings_outlined;
+
+      case 'usuario':
+        return Icons.verified_user_outlined;
+
+      default:
+        return Icons.person_outline;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final repo = context.read<AuthenticationRepository>();
-    final user = FirebaseAuth.instance.currentUser;
 
-    final name = user?.isAnonymous == true
-        ? 'Invitado'
-        : user?.displayName ?? 'Usuario';
+    final seccionesPermitidas = _sections
+        .where((s) => puedeAbrir(s.$1))
+        .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -376,23 +439,32 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
 
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white70),
+                    const SizedBox(height: 10),
+
+                    Row(
+                      children: [
+                        Icon(iconoRol, color: Colors.white70, size: 18),
+
+                        const SizedBox(width: 8),
+
+                        Text(
+                          nombreRol,
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
 
-              const ListTile(
-                leading: Icon(Icons.home_outlined),
-                title: Text('Inicio'),
+              ListTile(
+                leading: const Icon(Icons.home_outlined),
+                title: const Text('Inicio'),
                 selected: true,
+                onTap: () => Navigator.pop(context),
               ),
 
-              for (final s in _sections)
+              for (final s in seccionesPermitidas)
                 ListTile(
                   leading: Icon(s.$2),
                   title: Text(s.$1),
@@ -437,22 +509,71 @@ class _HomePageState extends State<HomePage> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1200),
+
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
                 if (busy) const LinearProgressIndicator(),
 
-                Text(
-                  'Bienvenido',
-                  style: const TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.bold,
-                  ),
+                const Text(
+                  'Participa y mejora tu comunidad',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
 
-                const Text('Participa y mejora tu comunidad'),
+                const SizedBox(height: 12),
 
-                const SizedBox(height: 20),
+                if (permisos.esAdministrador)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE1EFF0),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.admin_panel_settings_outlined,
+                          color: _accent,
+                        ),
+
+                        SizedBox(width: 10),
+
+                        Expanded(
+                          child: Text(
+                            'Modo administrador',
+                            style: TextStyle(
+                              color: _accent,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                if (permisos.esInvitado)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE1EFF0),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.info_outline, color: _accent),
+
+                        SizedBox(width: 10),
+
+                        Expanded(
+                          child: Text(
+                            'Acceso de invitado. Inicia sesión con una cuenta para crear reportes.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
 
                 Container(
                   height: 180,
@@ -461,6 +582,7 @@ class _HomePageState extends State<HomePage> {
                     color: const Color(0xFFE1EFF0),
                     borderRadius: BorderRadius.circular(20),
                   ),
+
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -486,11 +608,12 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: 16),
 
-                FilledButton.icon(
-                  onPressed: () => openSection(_sections[0]),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Nuevo reporte'),
-                ),
+                if (permisos.puedeCrearReportes)
+                  FilledButton.icon(
+                    onPressed: () => openSection(_sections[0]),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Nuevo reporte'),
+                  ),
 
                 const SizedBox(height: 24),
 
@@ -506,7 +629,9 @@ class _HomePageState extends State<HomePage> {
                     return GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _sections.length,
+
+                      itemCount: seccionesPermitidas.length,
+
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: constraints.maxWidth >= 900
                             ? 4
@@ -517,19 +642,24 @@ class _HomePageState extends State<HomePage> {
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
                       ),
+
                       itemBuilder: (context, index) {
-                        final s = _sections[index];
+                        final s = seccionesPermitidas[index];
 
                         return Card(
                           color: Colors.white,
                           elevation: 0,
                           clipBehavior: Clip.antiAlias,
+
                           child: InkWell(
                             onTap: () => openSection(s),
+
                             child: Padding(
                               padding: const EdgeInsets.all(12),
+
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
+
                                 children: [
                                   CircleAvatar(
                                     backgroundColor: const Color(0xFFE1EFF0),

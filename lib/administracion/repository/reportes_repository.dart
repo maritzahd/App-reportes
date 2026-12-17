@@ -37,16 +37,20 @@ class ReportesRepository {
         );
   }
 
-  /// Carga un conjunto de reportes de prueba realistas para pruebas y presentación final.
+/// Carga reportes de prueba cumpliendo las reglas de seguridad de Firestore.
   Future<void> cargarReportesDePrueba() async {
     try {
       final user = _firebaseAuth.currentUser;
-      final uidActual = user?.uid ?? 'demo_usuario';
-      final nombreActual = (user == null || user.isAnonymous)
-          ? 'Ciudadano'
-          : (user.displayName?.trim().isNotEmpty == true
-              ? user.displayName!
-              : 'Ciudadano');
+      if (user == null || user.isAnonymous) {
+        throw const ReportesException(
+          'Inicia sesión con una cuenta registrada para cargar reportes.',
+        );
+      }
+
+      final uidActual = user.uid;
+      final nombreActual = user.displayName?.trim().isNotEmpty == true
+          ? user.displayName!
+          : 'Ciudadano';
 
       final ahora = DateTime.now();
 
@@ -56,14 +60,14 @@ class ReportesRepository {
           'descripcion':
               'Con las lluvias creció y ocupa casi todo el carril. Varios autos han golpeado la parte inferior.',
           'categoria': 'Baches',
-          'estatus': EstatusReporte.enProceso.etiqueta,
+          'estatus': EstatusReporte.pendiente.clave,
           'direccion': 'Av. Revolución Sur, Col. Centro, Zitácuaro',
           'latitud': 19.4361,
           'longitud': -100.3572,
-          'usuarioId': uidActual,
+          'uidUsuario': uidActual,
           'usuarioNombre': nombreActual,
-          'apoyos': [uidActual, 'vecino_1', 'vecino_2'],
-          'totalApoyos': 3,
+          'apoyos': [uidActual],
+          'totalApoyos': 1,
           'fechaCreacion': Timestamp.fromDate(
             ahora.subtract(const Duration(days: 3)),
           ),
@@ -74,11 +78,11 @@ class ReportesRepository {
           'descripcion':
               'Lleva varias semanas sin encender y la calle queda muy oscura por la mañana y en la noche.',
           'categoria': 'Alumbrado público',
-          'estatus': EstatusReporte.pendiente.etiqueta,
+          'estatus': EstatusReporte.pendiente.clave,
           'direccion': 'Calle Hidalgo Poniente #45, Zitácuaro',
           'latitud': 19.4385,
           'longitud': -100.3610,
-          'usuarioId': uidActual,
+          'uidUsuario': uidActual,
           'usuarioNombre': nombreActual,
           'apoyos': [uidActual],
           'totalApoyos': 1,
@@ -92,14 +96,14 @@ class ReportesRepository {
           'descripcion':
               'Se desperdicia agua limpia desde ayer por la tarde en la toma de la banqueta.',
           'categoria': 'Agua potable',
-          'estatus': EstatusReporte.aceptado.etiqueta,
+          'estatus': EstatusReporte.pendiente.clave,
           'direccion': 'Calle Morelos Norte esq. Leandro Valle',
           'latitud': 19.4402,
           'longitud': -100.3541,
-          'usuarioId': 'ciudadano_demo_2',
-          'usuarioNombre': 'María G.',
-          'apoyos': ['ciudadano_demo_2', 'vecino_3'],
-          'totalApoyos': 2,
+          'uidUsuario': uidActual,
+          'usuarioNombre': nombreActual,
+          'apoyos': [uidActual],
+          'totalApoyos': 1,
           'fechaCreacion': Timestamp.fromDate(
             ahora.subtract(const Duration(days: 1)),
           ),
@@ -110,13 +114,13 @@ class ReportesRepository {
           'descripcion':
               'Personas han dejado residuos fuera del horario de recolección y genera malos olores.',
           'categoria': 'Basura',
-          'estatus': EstatusReporte.resuelto.etiqueta,
+          'estatus': EstatusReporte.pendiente.clave,
           'direccion': 'Col. Lomas de Oriente, calle Cedro',
           'latitud': 19.4330,
           'longitud': -100.3490,
-          'usuarioId': 'ciudadano_demo_3',
-          'usuarioNombre': 'Carlos R.',
-          'apoyos': ['ciudadano_demo_3'],
+          'uidUsuario': uidActual,
+          'usuarioNombre': nombreActual,
+          'apoyos': [uidActual],
           'totalApoyos': 1,
           'fechaCreacion': Timestamp.fromDate(
             ahora.subtract(const Duration(days: 7)),
@@ -131,6 +135,8 @@ class ReportesRepository {
         batch.set(docRef, data);
       }
       await batch.commit();
+    } on ReportesException {
+      rethrow;
     } on FirebaseException catch (e) {
       throw ReportesException(_mapearErrorFirestore(e));
     } catch (_) {
