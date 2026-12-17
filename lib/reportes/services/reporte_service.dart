@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../moderacion/services/moderador.dart';
 import '../models/reporte_model.dart';
 import 'imagen_service.dart';
 import 'supabase_almacen_service.dart';
@@ -22,13 +23,16 @@ class ReporteService {
     FirebaseFirestore? db,
     SupabaseAlmacenService? almacen,
     ImagenService? imagenService,
+    Moderador? moderador,
   })  : _db = db ?? FirebaseFirestore.instance,
         _almacen = almacen ?? SupabaseAlmacenService(),
-        _imagenService = imagenService ?? ImagenService();
+        _imagenService = imagenService ?? ImagenService(),
+        _moderador = moderador ?? Moderador();
 
   final FirebaseFirestore _db;
   final SupabaseAlmacenService _almacen;
   final ImagenService _imagenService;
+  final Moderador _moderador;
 
   CollectionReference<Map<String, dynamic>> get _coleccion =>
       _db.collection('reportes');
@@ -48,8 +52,16 @@ class ReporteService {
   }) async {
     final List<String> fotosUrls = [];
 
-    for (final (i, imagen) in imagenes.indexed) {
-      final comprimida = await _imagenService.comprimirImagen(imagen);
+    final comprimidas = [
+      for (final imagen in imagenes)
+        await _imagenService.comprimirImagen(imagen),
+    ];
+
+    // Se analizan todas antes de subir la primera.
+    final veredicto = await _moderador.analizarTodas(comprimidas);
+    if (veredicto == Veredicto.bloqueada) throw const ImagenBloqueada();
+
+    for (final (i, comprimida) in comprimidas.indexed) {
       final url = await _almacen.subirImagen(
         imagen: comprimida,
         usuarioId: usuarioId,
@@ -66,6 +78,7 @@ class ReporteService {
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
       fotosUrls: fotosUrls,
+      moderacion: veredicto == Veredicto.revision ? 'revision' : 'aprobada',
       latitud: latitud,
       longitud: longitud,
       direccion: direccion.trim(),

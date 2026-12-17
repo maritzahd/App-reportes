@@ -16,6 +16,8 @@ class Reporte {
   final String titulo;
   final String descripcion;
   final List<String> fotosUrls;
+  /// 'aprobada', 'revision' o 'rechazada'.
+  final String moderacion;
   final double latitud;
   final double longitud;
   final String direccion;
@@ -36,6 +38,7 @@ class Reporte {
     required this.longitud,
     required this.direccion,
     this.usuarioNombre = 'Ciudadano',
+    this.moderacion = 'aprobada',
     this.estatus = 'pendiente',
     this.categoria = 'Sin clasificar',
     this.apoyos = const [],
@@ -46,6 +49,10 @@ class Reporte {
 
   int get totalApoyos => apoyos.length;
 
+  /// Las fotos marcadas solo las ve el administrador en la pantalla de revisión.
+  List<String> get fotosPublicas =>
+      moderacion == 'aprobada' ? fotosUrls : const [];
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -55,6 +62,7 @@ class Reporte {
       'titulo': titulo,
       'descripcion': descripcion,
       'fotosUrls': fotosUrls,
+      'moderacion': moderacion,
       'latitud': latitud,
       'longitud': longitud,
       'direccion': direccion,
@@ -94,6 +102,7 @@ class Reporte {
       titulo: map['titulo'] as String? ?? '',
       descripcion: map['descripcion'] as String? ?? '',
       fotosUrls: List<String>.from(map['fotosUrls'] as List? ?? const []),
+      moderacion: map['moderacion'] as String? ?? 'aprobada',
       latitud: (map['latitud'] as num?)?.toDouble() ?? 0.0,
       longitud: (map['longitud'] as num?)?.toDouble() ?? 0.0,
       direccion: map['direccion'] as String? ?? '',
@@ -115,6 +124,7 @@ class Reporte {
     String? titulo,
     String? descripcion,
     List<String>? fotosUrls,
+    String? moderacion,
     double? latitud,
     double? longitud,
     String? direccion,
@@ -132,6 +142,7 @@ class Reporte {
       titulo: titulo ?? this.titulo,
       descripcion: descripcion ?? this.descripcion,
       fotosUrls: fotosUrls ?? this.fotosUrls,
+      moderacion: moderacion ?? this.moderacion,
       latitud: latitud ?? this.latitud,
       longitud: longitud ?? this.longitud,
       direccion: direccion ?? this.direccion,

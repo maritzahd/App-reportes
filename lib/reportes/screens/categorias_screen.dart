@@ -159,12 +159,12 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             if (reporte
-                                                .fotosUrls.isNotEmpty) ...[
+                                                .fotosPublicas.isNotEmpty) ...[
                                               ClipRRect(
                                                 borderRadius:
                                                     BorderRadius.circular(8),
                                                 child: Image.network(
-                                                  reporte.fotosUrls.first,
+                                                  reporte.fotosPublicas.first,
                                                   width: 56,
                                                   height: 56,
                                                   fit: BoxFit.cover,

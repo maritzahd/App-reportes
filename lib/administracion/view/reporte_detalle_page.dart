@@ -85,7 +85,7 @@ class _ReporteDetallePageState extends State<ReporteDetallePage> {
             padding: const EdgeInsets.only(bottom: 32),
             children: [
               _GaleriaFotos(
-                fotosUrls: reporte.fotosUrls,
+                fotosUrls: reporte.fotosPublicas,
                 pageController: _pageController,
                 fotoActual: _fotoActual,
                 onPageChanged: (i) => setState(() => _fotoActual = i),

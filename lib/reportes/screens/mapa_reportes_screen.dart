@@ -76,11 +76,11 @@ class _MapaReportesScreenState extends State<MapaReportesScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (reporte.fotosUrls.isNotEmpty) ...[
+                if (reporte.fotosPublicas.isNotEmpty) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: Image.network(
-                      reporte.fotosUrls.first,
+                      reporte.fotosPublicas.first,
                       height: 170,
                       width: double.infinity,
                       fit: BoxFit.cover,

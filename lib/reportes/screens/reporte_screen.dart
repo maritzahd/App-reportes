@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../base_datos_local/models/reporte_pendiente.dart';
 import '../../base_datos_local/services/almacen_local.dart';
+import '../../moderacion/services/moderador.dart';
+import '../../moderacion/widgets/aviso_imagen.dart';
 import '../../sincronizacion/services/sincronizador.dart';
 import '../services/reporte_service.dart';
 import '../services/ubicacion_service.dart';
@@ -29,6 +31,8 @@ class _ReporteScreenState extends State<ReporteScreen> {
 
   final _reporteService = ReporteService();
   final _ubicacionService = UbicacionService();
+  final _moderador = Moderador();
+  int _analizando = 0;
 
   final List<File> _imagenes = [];
   UbicacionObtenida? _ubicacion;
@@ -63,6 +67,24 @@ class _ReporteScreenState extends State<ReporteScreen> {
       if (mounted) {
         setState(() => _buscandoUbicacion = false);
       }
+    }
+  }
+
+  Future<void> _agregarImagen(File archivo) async {
+    setState(() => _analizando++);
+    final veredicto = await _moderador.analizar(archivo);
+    if (!mounted) return;
+
+    setState(() {
+      _analizando--;
+      if (veredicto != Veredicto.bloqueada) _imagenes.add(archivo);
+    });
+
+    if (veredicto == Veredicto.bloqueada) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => const AvisoImagen(),
+      );
     }
   }
 
@@ -330,11 +352,16 @@ class _ReporteScreenState extends State<ReporteScreen> {
                   SelectorImagenes(
                     imagenes: _imagenes,
                     habilitado: !_enviando,
-                    onAgregar: (archivo) =>
-                        setState(() => _imagenes.add(archivo)),
+                    onAgregar: _agregarImagen,
                     onEliminar: (index) =>
                         setState(() => _imagenes.removeAt(index)),
                   ),
+                  if (_analizando > 0) ...[
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(
+                      semanticsLabel: 'Analizando fotografía',
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   _TarjetaUbicacion(
                     ubicacion: _ubicacion,
@@ -352,7 +379,8 @@ class _ReporteScreenState extends State<ReporteScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: _enviando ? null : _enviarReporte,
+                    onPressed:
+                        _enviando || _analizando > 0 ? null : _enviarReporte,
                     icon: _enviando
                         ? const SizedBox(
                             width: 18,

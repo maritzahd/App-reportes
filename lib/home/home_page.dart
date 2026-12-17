@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../authentication/repository/authentication_repository.dart';
+import '../moderacion/screens/revision_imagenes_screen.dart';
 import '../reportes/screens/categorias_screen.dart';
 import '../reportes/screens/mapa_reportes_screen.dart';
 import '../reportes/screens/reporte_screen.dart';
@@ -32,6 +33,7 @@ const _sections = <(String, IconData, String)>[
   ('Reportes', Icons.list_alt, 'Consulta de reportes'),
   ('Estadísticas', Icons.bar_chart_outlined, 'Resumen y métricas de reportes'),
   ('Desafíos', Icons.emoji_events_outlined, 'Metas y participación'),
+  ('Revisión de imágenes', Icons.image_search, 'Fotografías marcadas'),
 ];
 
 class HomePage extends StatefulWidget {
@@ -62,6 +64,9 @@ class _HomePageState extends State<HomePage> {
 
       case 'Estatus':
         return permisos.puedeAdministrarEstatus;
+
+      case 'Revisión de imágenes':
+        return permisos.puedeModerarReportes;
 
       default:
         return true;
@@ -349,6 +354,15 @@ class _HomePageState extends State<HomePage> {
     if (section.$1 == 'Sin internet') {
       Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const PendientesScreen()),
+      );
+      return;
+    }
+
+    if (section.$1 == 'Revisión de imágenes') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const RevisionImagenesScreen(),
+        ),
       );
       return;
     }

@@ -206,11 +206,11 @@ class _TarjetaReporteCercano extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (reporte.fotosUrls.isNotEmpty) ...[
+                if (reporte.fotosPublicas.isNotEmpty) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: Image.network(
-                      reporte.fotosUrls.first,
+                      reporte.fotosPublicas.first,
                       width: 60,
                       height: 60,
                       fit: BoxFit.cover,

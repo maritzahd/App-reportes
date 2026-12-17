@@ -50,11 +50,13 @@ Los archivos se crean cuando les toque su fase, no antes.
 - [ ] Prueba: modo avión, crear reporte, cerrar la app, reconectar y verificar que llega una sola vez.
 
 ### Fase 2: moderación de imágenes
-- [ ] Probar un modelo NSFW local con TensorFlow Lite (tamaño, licencia y precisión) antes de integrarlo.
-- [ ] `moderador.dart`: clasificar en aprobada, en revisión o bloqueada.
-- [ ] Analizar antes de subir, tanto en línea como al sincronizar.
-- [ ] Widgets: `AvisoImagen` y `TarjetaRevision` (solo administrador).
-- [ ] Guardar el estado de moderación en el reporte y ocultar los marcados (coordinar con Integrantes 2 y 3).
+- [x] Elegir un modelo NSFW local: `nsfw_detector_flutter` (Yahoo open_nsfw, incluido, 23.6 MB, Android e iOS).
+- [ ] Medir su precisión y el tiempo de análisis en un celular real.
+- [x] `moderador.dart`: aprobada, en revisión (puntaje desde 0.4 o sin poder analizar) o bloqueada (desde 0.7).
+- [x] Analizar al agregar la foto y otra vez antes de subir.
+- [x] Widgets: `AvisoImagen` y `TarjetaRevision` (solo administrador).
+- [x] Guardar `moderacion` en el reporte y ocultar las fotos marcadas.
+- [ ] Que las reglas de Firestore solo dejen cambiar `moderacion` al administrador.
 
 ### Fase 3: priorización por zonas
 - [ ] `calculo_prioridad.dart`: puntaje por categoría, antigüedad, apoyos y cercanía; niveles crítica, alta, media y baja. Excluir resueltos y rechazados.
