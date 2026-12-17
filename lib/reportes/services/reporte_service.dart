@@ -1,0 +1,82 @@
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../models/reporte_model.dart';
+import 'imagen_service.dart';
+import 'supabase_almacen_service.dart';
+
+class ReporteService {
+  ReporteService({
+    FirebaseFirestore? db,
+    SupabaseAlmacenService? almacen,
+    ImagenService? imagenService,
+  })  : _db = db ?? FirebaseFirestore.instance,
+        _almacen = almacen ?? SupabaseAlmacenService(),
+        _imagenService = imagenService ?? ImagenService();
+
+  final FirebaseFirestore _db;
+  final SupabaseAlmacenService _almacen;
+  final ImagenService _imagenService;
+
+  CollectionReference<Map<String, dynamic>> get _coleccion =>
+      _db.collection('reportes');
+
+  /// Comprime las imágenes, las sube a Supabase Storage y guarda el reporte en Firestore.
+  Future<Reporte> crearReporte({
+    required String usuarioId,
+    required String titulo,
+    required String descripcion,
+    required List<File> imagenes,
+    required double latitud,
+    required double longitud,
+    required String direccion,
+  }) async {
+    final List<String> fotosUrls = [];
+
+    for (final imagen in imagenes) {
+      final comprimida = await _imagenService.comprimirImagen(imagen);
+      final url = await _almacen.subirImagen(
+        imagen: comprimida,
+        usuarioId: usuarioId,
+      );
+      fotosUrls.add(url);
+    }
+
+    final docRef = _coleccion.doc();
+
+    final reporte = Reporte(
+      id: docRef.id,
+      usuarioId: usuarioId,
+      titulo: titulo.trim(),
+      descripcion: descripcion.trim(),
+      fotosUrls: fotosUrls,
+      latitud: latitud,
+      longitud: longitud,
+      direccion: direccion.trim(),
+    );
+
+    await docRef.set(reporte.toMap());
+    return reporte;
+  }
+
+  /// Escucha los reportes ordenados del más reciente al más antiguo.
+  Stream<List<Reporte>> obtenerReportes() {
+    return _coleccion
+        .orderBy('fechaCreacion', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Reporte.fromMap(doc.data(), id: doc.id))
+              .toList(),
+        );
+  }
+
+  /// Actualiza la clasificación (categoría) de un reporte (uso exclusivo de admin).
+  Future<void> actualizarCategoria({
+    required String reporteId,
+    required String categoria,
+  }) async {
+    await _coleccion.doc(reporteId).update({'categoria': categoria});
+  }
+}

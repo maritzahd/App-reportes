@@ -3,20 +3,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../authentication/repository/authentication_repository.dart';
-import '../reportes/screens/prueba_subida_imagen.dart';
+import '../reportes/screens/categorias_screen.dart';
+import '../reportes/screens/reporte_screen.dart';
 import '../usuarios/usuario_servicio.dart';
 
 const _accent = Color(0xFF087F8C);
 
 const _sections = <(String, IconData, String)>[
   ('Nuevo reporte', Icons.add_a_photo_outlined, 'Fotografía y descripción'),
-  ('Ubicación', Icons.map_outlined, 'Ubicación de los reportes'),
+  //('Ubicación', Icons.map_outlined, 'Ubicación de los reportes'),
   ('Categorías', Icons.category_outlined, 'Clasificación de reportes'),
   ('Reportes cercanos', Icons.radar, 'Cercanía y duplicados'),
   ('Estatus', Icons.assignment_turned_in_outlined, 'Seguimiento de reportes'),
-  ('Comentarios', Icons.forum_outlined, 'Conversaciones en tiempo real'),
+  //('Comentarios', Icons.forum_outlined, 'Conversaciones en tiempo real'),
   ('Sin internet', Icons.cloud_off_outlined, 'Reportes y sincronización'),
-  ('Notificaciones', Icons.notifications_none, 'Avisos y novedades'),
+  //('Notificaciones', Icons.notifications_none, 'Avisos y novedades'),
   ('Reportes', Icons.list_alt, 'Consulta de reportes'),
   ('Desafíos', Icons.emoji_events_outlined, 'Metas y participación'),
 ];
@@ -311,7 +312,16 @@ class _HomePageState extends State<HomePage> {
     }
 
     if (section.$1 == 'Nuevo reporte') {
-      
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ReporteScreen()),
+      );
+      return;
+    }
+
+    if (section.$1 == 'Categorías') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const CategoriasScreen()),
+      );
       return;
     }
 

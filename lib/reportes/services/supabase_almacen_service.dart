@@ -26,7 +26,7 @@ class SupabaseAlmacenService {
           '$usuarioId/$nombreArchivo';
 
       // Subir fotografía
-      final response = await _supabase.storage
+      await _supabase.storage
           .from(bucket)
           .upload(
             ruta,
@@ -37,10 +37,10 @@ class SupabaseAlmacenService {
             ),
           );
 
-      // Obtener URL pública
+      // Obtener URL pública usando la ruta relativa al bucket
       final String url = _supabase.storage
           .from(bucket)
-          .getPublicUrl(response);
+          .getPublicUrl(ruta);
 
       return url;
 
