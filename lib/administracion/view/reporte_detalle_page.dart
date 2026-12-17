@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../reportes/models/estatus_reporte.dart';
 import '../../reportes/models/reporte_model.dart';
 import '../repository/reportes_repository.dart';
+import '../widgets/seccion_comentarios.dart';
+import '../widgets/seccion_gestion_estatus.dart';
 
 const _accent = Color(0xFF087F8C);
 
@@ -290,6 +292,9 @@ class _ReporteDetallePageState extends State<ReporteDetallePage> {
                   ],
                 ),
               ),
+            SeccionGestionEstatus(reporte: reporte,repository: widget.repository,),
+            
+            SeccionComentarios(reporteId: reporte.id),
             ],
           ),
         );

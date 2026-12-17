@@ -10,6 +10,7 @@ import '../reportes/screens/reportes_cercanos_screen.dart';
 import '../usuarios/usuario_servicio.dart';
 
 import '../administracion/view/reportes_page.dart';
+import '../administracion/widgets/editar_nombre_dialog.dart';
 
 const _accent = Color(0xFF087F8C);
 
@@ -277,7 +278,17 @@ class _HomePageState extends State<HomePage> {
       context: context,
       builder: (ctx) => SimpleDialog(
         title: const Text('Mi cuenta'),
+        
         children: [
+          if (!permisos.esInvitado)
+          ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: const Text('Editar nombre / alias'),
+            onTap: () async {
+              Navigator.pop(context);
+              await mostrarDialogoEditarNombre(this.context);
+            },
+          ),
           if (password)
             ListTile(
               leading: const Icon(Icons.lock_outline, color: _accent),

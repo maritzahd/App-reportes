@@ -37,6 +37,42 @@ class UsuarioServicio {
       return 'invitado';
     });
   }
+
+  Future<String> obtenerNombre(String uid) async {
+    final documento = await _db.collection('usuarios').doc(uid).get();
+    return (documento.data()?['nombre'] as String?)?.trim() ?? '';
+  }
+
+  Future<void> actualizarNombre(String uid, String nuevoNombre) async {
+    final nombreLimpio = nuevoNombre.trim();
+    if (nombreLimpio.isEmpty) return;
+
+    // 1. Actualiza el perfil del usuario (cumple affectedKeys().hasOnly(['nombre'])).
+    await _db.collection('usuarios').doc(uid).update({
+      'nombre': nombreLimpio,
+    });
+
+    // 2. Sincroniza displayName en Firebase Auth.
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && user.uid == uid) {
+      await user.updateDisplayName(nombreLimpio);
+    }
+
+    // 3. Actualiza el alias en los comentarios previos del mismo usuario.
+    final comentariosPrevios = await _db
+        .collection('comentarios')
+        .where('uidUsuario', isEqualTo: uid)
+        .get();
+
+    if (comentariosPrevios.docs.isNotEmpty) {
+      final batch = _db.batch();
+      for (final doc in comentariosPrevios.docs) {
+        batch.update(doc.reference, {'usuarioNombre': nombreLimpio});
+      }
+      await batch.commit();
+    }
+  }
+
 }
 
 class Permisos {
@@ -65,4 +101,7 @@ class Permisos {
   bool get puedeConsultarReportes => true;
 
   bool get puedeConsultarMapa => true;
+
+
+  
 }
