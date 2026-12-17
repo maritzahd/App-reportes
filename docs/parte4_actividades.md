@@ -36,17 +36,17 @@ Los archivos se crean cuando les toque su fase, no antes.
 - [ ] Pendiente para después: compilar en Android y probar la entrada en modo avión.
 
 ### Fase 1: reporte sin internet (2 pts)
-- [ ] `almacen_local.dart`: tabla de SQLite con los reportes pendientes (id, usuario, título, descripción, rutas de fotos, latitud, longitud, dirección, fecha de captura, estado, último error).
-- [ ] Copiar las fotos comprimidas a la carpeta de documentos (hoy quedan en la temporal, que el sistema puede borrar).
-- [ ] Sin conexión, guardar en local desde "Nuevo reporte" y omitir la búsqueda de duplicados.
-- [ ] GPS sin red: guardar coordenadas y resolver la dirección al sincronizar.
-- [ ] `sincronizador.dart`: enviar al recuperar conexión y al abrir la app.
-- [ ] No duplicar: generar el id al capturar y usarlo como id del documento y en el nombre de las fotos.
-- [ ] Conservar la fecha de captura como `fechaCreacion`.
-- [ ] Al sincronizar, buscar duplicados cercanos y dejar que el usuario decida.
-- [ ] Borrar el pendiente local solo cuando el servidor confirme.
-- [ ] Widgets: `BannerConexion`, `TarjetaPendiente`, `BotonSincronizar` (manual y reintentos).
-- [ ] Conectar el apartado "Sin internet" del inicio con `PendientesScreen`.
+- [x] `almacen_local.dart`: tabla de SQLite con los reportes pendientes (id, usuario, título, descripción, rutas de fotos, latitud, longitud, dirección, fecha de captura, estado, último error).
+- [x] Copiar las fotos a la carpeta de documentos (se comprimen al subirlas).
+- [x] Sin conexión, guardar en local desde "Nuevo reporte" y omitir la búsqueda de duplicados.
+- [x] GPS sin red: guardar coordenadas y resolver la dirección al sincronizar.
+- [x] `sincronizador.dart`: enviar al recuperar conexión y al abrir la app.
+- [x] No duplicar: generar el id al capturar y usarlo como id del documento y en el nombre de las fotos.
+- [x] Conservar la fecha de captura como `fechaCreacion`.
+- [x] Al sincronizar, buscar duplicados cercanos y dejar que el usuario decida.
+- [x] Borrar el pendiente local solo cuando el servidor confirme.
+- [x] Widgets: `BannerConexion`, `TarjetaPendiente`, `BotonSincronizar` (manual y reintentos).
+- [x] Conectar el apartado "Sin internet" del inicio con `PendientesScreen`.
 - [ ] Prueba: modo avión, crear reporte, cerrar la app, reconectar y verificar que llega una sola vez.
 
 ### Fase 2: moderación de imágenes

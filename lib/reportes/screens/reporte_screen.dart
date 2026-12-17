@@ -1,8 +1,13 @@
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../base_datos_local/models/reporte_pendiente.dart';
+import '../../base_datos_local/services/almacen_local.dart';
+import '../../sincronizacion/services/sincronizador.dart';
 import '../services/reporte_service.dart';
 import '../services/ubicacion_service.dart';
 import '../widgets/mapa_selector_screen.dart';
@@ -98,31 +103,75 @@ class _ReporteScreenState extends State<ReporteScreen> {
     setState(() => _enviando = true);
 
     try {
-      final cercanos = await _reporteService.buscarReportesCercanos(
-        latitud: _ubicacion!.latitud,
-        longitud: _ubicacion!.longitud,
-        radioMetros: 50,
-      );
+      final enLinea = !AlmacenLocal.disponible ||
+          hayRed(await Connectivity().checkConnectivity());
+      var revisado = false;
 
-      if (!mounted) return;
+      // Sin red la búsqueda de duplicados se hace al sincronizar.
+      if (enLinea) {
+        List<ReporteCercano>? cercanos;
+        try {
+          cercanos = await _reporteService
+              .buscarReportesCercanos(
+                latitud: _ubicacion!.latitud,
+                longitud: _ubicacion!.longitud,
+                radioMetros: 50,
+              )
+              .timeout(const Duration(seconds: 10));
+        } catch (_) {
+          if (!AlmacenLocal.disponible) rethrow;
+        }
 
-      if (cercanos.isNotEmpty) {
-        final continuar = await _confirmarPosibleDuplicado(cercanos);
-        if (!continuar || !mounted) return;
+        if (!mounted) return;
+
+        if (cercanos != null) {
+          if (cercanos.isNotEmpty) {
+            final continuar = await _confirmarPosibleDuplicado(cercanos);
+            if (!continuar || !mounted) return;
+          }
+          revisado = true;
+        }
       }
 
-      await _reporteService.crearReporte(
-        usuarioId: usuario.uid,
-        titulo: _tituloController.text,
-        descripcion: _descripcionController.text,
-        imagenes: _imagenes,
-        latitud: _ubicacion!.latitud,
-        longitud: _ubicacion!.longitud,
-        direccion: _ubicacion!.direccion,
-      );
+      var mensaje = 'Reporte enviado correctamente';
+
+      if (AlmacenLocal.disponible) {
+        // Primero se guarda en el dispositivo para no perderlo si falla la red.
+        final pendiente = ReportePendiente(
+          id: const Uuid().v4(),
+          usuarioId: usuario.uid,
+          titulo: _tituloController.text.trim(),
+          descripcion: _descripcionController.text.trim(),
+          fotos: [for (final imagen in _imagenes) imagen.path],
+          latitud: _ubicacion!.latitud,
+          longitud: _ubicacion!.longitud,
+          direccion: _ubicacion!.direccion,
+          fecha: DateTime.now(),
+          revisado: revisado,
+        );
+        final sincronizador = Sincronizador.instancia;
+        await sincronizador.almacen.guardar(pendiente);
+
+        if (enLinea) await sincronizador.sincronizar();
+
+        final restantes = await sincronizador.pendientes();
+        if (restantes.any((r) => r.id == pendiente.id)) {
+          mensaje = 'Reporte guardado. Revísalo en "Sin internet".';
+        }
+      } else {
+        await _reporteService.crearReporte(
+          usuarioId: usuario.uid,
+          titulo: _tituloController.text,
+          descripcion: _descripcionController.text,
+          imagenes: _imagenes,
+          latitud: _ubicacion!.latitud,
+          longitud: _ubicacion!.longitud,
+          direccion: _ubicacion!.direccion,
+        );
+      }
 
       if (!mounted) return;
-      _mostrarMensaje('Reporte enviado correctamente');
+      _mostrarMensaje(mensaje);
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;

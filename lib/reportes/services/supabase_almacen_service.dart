@@ -12,6 +12,7 @@ class SupabaseAlmacenService {
   Future<String> subirImagen({
     required File imagen,
     required String usuarioId,
+    String? nombre,
   }) async {
     try {
       // Generar nombre único
@@ -19,23 +20,29 @@ class SupabaseAlmacenService {
           imagen.path.split('.').last.toLowerCase();
 
       final String nombreArchivo =
-          '${const Uuid().v4()}.$extension';
+          '${nombre ?? const Uuid().v4()}.$extension';
 
       // Organizar por usuario
       final String ruta =
           '$usuarioId/$nombreArchivo';
 
       // Subir fotografía
-      await _supabase.storage
-          .from(bucket)
-          .upload(
-            ruta,
-            imagen,
-            fileOptions: const FileOptions(
-              cacheControl: '3600',
-              upsert: false,
-            ),
-          );
+      try {
+        await _supabase.storage
+            .from(bucket)
+            .upload(
+              ruta,
+              imagen,
+              fileOptions: const FileOptions(
+                cacheControl: '3600',
+                upsert: false,
+              ),
+            );
+      } on StorageException catch (e) {
+        // En un reintento la foto puede haber subido ya.
+        final repetida = e.statusCode == '409' || e.error == 'Duplicate';
+        if (nombre == null || !repetida) rethrow;
+      }
 
       // Obtener URL pública usando la ruta relativa al bucket
       final String url = _supabase.storage

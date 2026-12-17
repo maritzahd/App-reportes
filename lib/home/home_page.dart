@@ -7,6 +7,8 @@ import '../reportes/screens/categorias_screen.dart';
 import '../reportes/screens/mapa_reportes_screen.dart';
 import '../reportes/screens/reporte_screen.dart';
 import '../reportes/screens/reportes_cercanos_screen.dart';
+import '../sincronizacion/screens/pendientes_screen.dart';
+import '../sincronizacion/widgets/banner_conexion.dart';
 import '../usuarios/usuario_servicio.dart';
 
 import '../administracion/view/reportes_page.dart';
@@ -344,6 +346,13 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
+    if (section.$1 == 'Sin internet') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const PendientesScreen()),
+      );
+      return;
+    }
+
     if (section.$1 == 'Ubicación') {
       Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const MapaReportesScreen()),
@@ -460,6 +469,7 @@ class _HomePageState extends State<HomePage> {
         .toList();
 
     return Scaffold(
+      bottomNavigationBar: const BannerConexion(),
       appBar: AppBar(
         backgroundColor: _accent,
         foregroundColor: Colors.white,

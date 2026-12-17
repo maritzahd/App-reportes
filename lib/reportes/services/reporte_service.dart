@@ -42,19 +42,23 @@ class ReporteService {
     required double latitud,
     required double longitud,
     required String direccion,
+    // Con [id] fijo, reintentar el envío no duplica el reporte ni las fotos.
+    String? id,
+    DateTime? fechaCreacion,
   }) async {
     final List<String> fotosUrls = [];
 
-    for (final imagen in imagenes) {
+    for (final (i, imagen) in imagenes.indexed) {
       final comprimida = await _imagenService.comprimirImagen(imagen);
       final url = await _almacen.subirImagen(
         imagen: comprimida,
         usuarioId: usuarioId,
+        nombre: id == null ? null : '${id}_$i',
       );
       fotosUrls.add(url);
     }
 
-    final docRef = _coleccion.doc();
+    final docRef = _coleccion.doc(id);
 
     final reporte = Reporte(
       id: docRef.id,
@@ -65,6 +69,7 @@ class ReporteService {
       latitud: latitud,
       longitud: longitud,
       direccion: direccion.trim(),
+      fechaCreacion: fechaCreacion,
     );
 
     await docRef.set(reporte.toMap());
