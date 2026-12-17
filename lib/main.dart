@@ -1,12 +1,13 @@
-import 'home/home_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'firebase_options.dart';
 import 'authentication/bloc/authentication_bloc.dart';
 import 'authentication/repository/authentication_repository.dart';
 import 'login/view/login_page.dart';
+import 'usuarios/acceso_usuario.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,7 +57,16 @@ class AppView extends StatelessWidget {
         builder: (context, state) {
           switch (state.status) {
             case AuthenticationStatus.authenticated:
-              return const HomePage();
+              final usuario = FirebaseAuth.instance.currentUser;
+
+              if (usuario == null) {
+                return const LoginPage();
+              }
+
+              return AccesoUsuario(
+                key: ValueKey(usuario.uid),
+                usuario: usuario,
+              );
 
             case AuthenticationStatus.unauthenticated:
               return const LoginPage();
