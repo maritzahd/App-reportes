@@ -4,7 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../authentication/repository/authentication_repository.dart';
 import '../reportes/screens/categorias_screen.dart';
+import '../reportes/screens/mapa_reportes_screen.dart';
 import '../reportes/screens/reporte_screen.dart';
+import '../reportes/screens/reportes_cercanos_screen.dart';
 import '../usuarios/usuario_servicio.dart';
 
 const _accent = Color(0xFF087F8C);
@@ -13,7 +15,7 @@ const _sections = <(String, IconData, String)>[
   ('Nuevo reporte', Icons.add_a_photo_outlined, 'Fotografía y descripción'),
   //('Ubicación', Icons.map_outlined, 'Ubicación de los reportes'),
   ('Categorías', Icons.category_outlined, 'Clasificación de reportes'),
-  ('Reportes cercanos', Icons.radar, 'Cercanía y duplicados'),
+  //('Reportes cercanos', Icons.radar, 'Cercanía y duplicados'),
   ('Estatus', Icons.assignment_turned_in_outlined, 'Seguimiento de reportes'),
   //('Comentarios', Icons.forum_outlined, 'Conversaciones en tiempo real'),
   ('Sin internet', Icons.cloud_off_outlined, 'Reportes y sincronización'),
@@ -318,9 +320,25 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
+    if (section.$1 == 'Ubicación') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const MapaReportesScreen()),
+      );
+      return;
+    }
+
     if (section.$1 == 'Categorías') {
       Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const CategoriasScreen()),
+      );
+      return;
+    }
+
+    if (section.$1 == 'Reportes cercanos') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ReportesCercanosScreen(),
+        ),
       );
       return;
     }
@@ -408,7 +426,13 @@ class _HomePageState extends State<HomePage> {
         actions: [
           IconButton(
             tooltip: 'Notificaciones',
-            onPressed: () => openSection(_sections[7]),
+            onPressed: () => openSection(
+              const (
+                'Notificaciones',
+                Icons.notifications_none,
+                'Avisos y novedades',
+              ),
+            ),
             icon: const Icon(Icons.notifications_none),
           ),
 
@@ -583,42 +607,27 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
 
-                Container(
-                  height: 180,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE1EFF0),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.map_outlined, size: 56, color: _accent),
-
-                      const Text(
-                        'Mapa de reportes',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
-                        ),
+                MapaReportesPreview(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MapaReportesScreen(),
                       ),
-
-                      const Text('Vista previa · Mapa aún no conectado'),
-
-                      TextButton(
-                        onPressed: () => openSection(_sections[1]),
-                        child: const Text('Ver apartado'),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
 
                 const SizedBox(height: 16),
 
                 if (permisos.puedeCrearReportes)
                   FilledButton.icon(
-                    onPressed: () => openSection(_sections[0]),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ReporteScreen(),
+                        ),
+                      );
+                    },
                     icon: const Icon(Icons.add),
                     label: const Text('Nuevo reporte'),
                   ),
