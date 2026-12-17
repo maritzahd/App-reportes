@@ -30,14 +30,13 @@ Los archivos se crean cuando les toque su fase, no antes.
 
 ### Fase 0: acuerdos y base
 - [ ] Confirmar con el equipo qué pide la rúbrica en "Desafíos" (la planeación lo cubre con moderación y priorización; en el inicio hay un apartado "Desafíos" de "Metas y participación", que es otra cosa).
-- [ ] Confirmar que la rúbrica no exija SQLite (se usará `hive_ce`).
 - [x] Entrar sin conexión con sesión ya iniciada (`UsuarioServicio.guardarUsuario` ya no bloquea).
 - [x] Acordado: se pueden modificar los archivos del Integrante 2 (`ReporteService.crearReporte`).
-- [x] Agregar `hive_ce`, `hive_ce_flutter`, `path_provider`, `path` y `connectivity_plus`.
+- [x] Agregar `sqflite` (solo Android e iOS, no web ni Windows), `path_provider`, `path` y `connectivity_plus`.
 - [ ] Pendiente para después: compilar en Android y probar la entrada en modo avión.
 
 ### Fase 1: reporte sin internet (2 pts)
-- [ ] `almacen_local.dart`: caja de Hive con los reportes pendientes (id, usuario, título, descripción, rutas de fotos, latitud, longitud, dirección, fecha de captura, estado, último error).
+- [ ] `almacen_local.dart`: tabla de SQLite con los reportes pendientes (id, usuario, título, descripción, rutas de fotos, latitud, longitud, dirección, fecha de captura, estado, último error).
 - [ ] Copiar las fotos comprimidas a la carpeta de documentos (hoy quedan en la temporal, que el sistema puede borrar).
 - [ ] Sin conexión, guardar en local desde "Nuevo reporte" y omitir la búsqueda de duplicados.
 - [ ] GPS sin red: guardar coordenadas y resolver la dirección al sincronizar.
