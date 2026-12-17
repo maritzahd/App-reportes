@@ -5,6 +5,9 @@ import 'package:latlong2/latlong.dart';
 import '../models/reporte_model.dart';
 import '../services/reporte_service.dart';
 import '../services/ubicacion_service.dart';
+import '../../administracion/repository/reportes_repository.dart';
+import '../../administracion/view/reporte_detalle_page.dart';
+import '../models/estatus_reporte.dart';
 
 const _accent = Color(0xFF087F8C);
 const _puntoPorDefecto = LatLng(19.4326, -99.1332);
@@ -20,6 +23,7 @@ class _MapaReportesScreenState extends State<MapaReportesScreen> {
   final MapController _mapController = MapController();
   final ReporteService _reporteService = ReporteService();
   final UbicacionService _ubicacionService = UbicacionService();
+  final ReportesRepository _reportesRepository = ReportesRepository();
 
   LatLng? _ubicacionUsuario;
   bool _centrando = false;
@@ -55,6 +59,8 @@ class _MapaReportesScreenState extends State<MapaReportesScreen> {
   }
 
   void _mostrarDetalleReporte(Reporte reporte) {
+    final estatus = EstatusReporte.desdeTexto(reporte.estatus);
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -62,7 +68,7 @@ class _MapaReportesScreenState extends State<MapaReportesScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) {
+      builder: (sheetContext) {
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -111,8 +117,15 @@ class _MapaReportesScreenState extends State<MapaReportesScreen> {
                       label: Text(reporte.categoria),
                     ),
                     Chip(
+                      backgroundColor: estatus.color.withValues(alpha: 0.14),
                       side: BorderSide.none,
-                      label: Text(reporte.estatus),
+                      label: Text(
+                        estatus.etiqueta,
+                        style: TextStyle(
+                          color: estatus.color,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -135,7 +148,34 @@ class _MapaReportesScreenState extends State<MapaReportesScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(reporte.descripcion),
+                Text(
+                  reporte.descripcion,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _accent,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ReporteDetallePage(
+                            reporteInicial: reporte,
+                            repository: _reportesRepository,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('Ver detalle completo'),
+                  ),
+                ),
               ],
             ),
           ),
