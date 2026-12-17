@@ -15,7 +15,7 @@ Future<void> main() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await Supabase.initialize(
-    url: 'https://qvobhgzmsvvlenkpjzde.supabase.co/rest/v1/',
+    url: 'https://qvobhgzmsvvlenkpjzde.supabase.co',
     publishableKey: 'sb_publishable_FxB2HWmOMUv3NrJplIvp8g_c5biq_LY',
   );
   final authenticationRepository = AuthenticationRepository();

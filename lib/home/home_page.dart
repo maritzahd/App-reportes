@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../authentication/repository/authentication_repository.dart';
+import '../reportes/screens/prueba_subida_imagen.dart';
 import '../usuarios/usuario_servicio.dart';
 
 const _accent = Color(0xFF087F8C);
@@ -306,6 +307,11 @@ class _HomePageState extends State<HomePage> {
         ),
       );
 
+      return;
+    }
+
+    if (section.$1 == 'Nuevo reporte') {
+      
       return;
     }
 

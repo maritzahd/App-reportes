@@ -44,6 +44,7 @@ dependencies:
   bloc: ^9.2.2
   supabase_flutter: ^2.18.5
   image_picker: ^1.2.4
+  uuid: ^4.7.0
 
 dev_dependencies:
   flutter_test:
