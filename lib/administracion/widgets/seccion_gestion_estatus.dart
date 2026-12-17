@@ -37,6 +37,45 @@ class SeccionGestionEstatus extends StatelessWidget {
     );
   }
 
+  Future<void> _confirmarEliminarReporte(BuildContext context) async {
+  final confirmado = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Eliminar reporte'),
+      content: Text(
+        '¿Seguro que deseas eliminar permanentemente "${reporte.titulo}"? Esta acción no se puede deshacer.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmado != true || !context.mounted) return;
+
+  try {
+    await repository.eliminarReporte(reporte.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Reporte eliminado correctamente.')),
+    );
+    Navigator.of(context).pop(); // Regresa al listado de reportes.
+  } on ReportesException catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(e.mensaje)),
+    );
+  }
+}
+
   @override
   Widget build(BuildContext context) {
     final uidActual = FirebaseAuth.instance.currentUser?.uid;
@@ -96,6 +135,22 @@ class SeccionGestionEstatus extends StatelessWidget {
                         label: const Text('Cambiar estatus del reporte'),
                       ),
                     ),
+                    if (permisos.puedeEliminarReportes) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red,
+                            side: const BorderSide(color: Colors.red),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () => _confirmarEliminarReporte(context),
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Eliminar reporte'),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

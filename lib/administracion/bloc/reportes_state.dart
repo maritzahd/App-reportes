@@ -40,12 +40,23 @@ class ReportesState extends Equatable {
       estatusFiltro != null ||
       filtroFecha != FiltroFecha.todos;
 
-  /// Aplica búsqueda (título, descripción, dirección) y filtros seleccionados.
-  List<Reporte> reportesFiltrados({String? soloUsuarioId}) {
+  // Aplica búsqueda (título, descripción, dirección) y filtros seleccionados.
+  List<Reporte> reportesFiltrados({
+    String? soloUsuarioId,
+    String? uidActual,
+    bool esAdministrador = false,
+  }) {
     final query = busqueda.trim().toLowerCase();
     final ahora = DateTime.now();
 
     return reportes.where((r) {
+      // Los reportes rechazados solo son visibles para el administrador o su autor.
+      final esRechazado =
+          EstatusReporte.desdeTexto(r.estatus) == EstatusReporte.rechazado;
+      if (esRechazado && !esAdministrador && r.usuarioId != uidActual) {
+        return false;
+      }
+
       if (soloUsuarioId != null && r.usuarioId != soloUsuarioId) {
         return false;
       }

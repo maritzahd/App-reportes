@@ -11,6 +11,10 @@ import '../usuarios/usuario_servicio.dart';
 
 import '../administracion/view/reportes_page.dart';
 import '../administracion/widgets/editar_nombre_dialog.dart';
+import '../administracion/repository/notificaciones_repository.dart';
+import '../administracion/view/notificaciones_page.dart';
+import '../administracion/view/catalogo_estatus_page.dart';
+import '../administracion/view/estadisticas_page.dart';
 
 const _accent = Color(0xFF087F8C);
 
@@ -24,6 +28,7 @@ const _sections = <(String, IconData, String)>[
   ('Sin internet', Icons.cloud_off_outlined, 'Reportes y sincronización'),
   //('Notificaciones', Icons.notifications_none, 'Avisos y novedades'),
   ('Reportes', Icons.list_alt, 'Consulta de reportes'),
+  ('Estadísticas', Icons.bar_chart_outlined, 'Resumen y métricas de reportes'),
   ('Desafíos', Icons.emoji_events_outlined, 'Metas y participación'),
 ];
 
@@ -359,7 +364,26 @@ class _HomePageState extends State<HomePage> {
       );
       return;
     }
+    if (section.$1 == 'Notificaciones') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const NotificacionesPage(),),
+        );
+        return;
+    }
 
+    if (section.$1 == 'Estatus') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const CatalogoEstatusPage()),
+      );
+      return;
+    }
+
+    if (section.$1 == 'Estadísticas') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const EstadisticasPage()),
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
@@ -441,16 +465,32 @@ class _HomePageState extends State<HomePage> {
         foregroundColor: Colors.white,
         title: const Text('Reportes ciudadanos'),
         actions: [
-          IconButton(
-            tooltip: 'Notificaciones',
-            onPressed: () => openSection(
-              const (
-                'Notificaciones',
-                Icons.notifications_none,
-                'Avisos y novedades',
-              ),
-            ),
-            icon: const Icon(Icons.notifications_none),
+          StreamBuilder<int>(
+            stream: FirebaseAuth.instance.currentUser != null &&
+                    !FirebaseAuth.instance.currentUser!.isAnonymous
+                ? NotificacionesRepository().observarConteoNoLeidas(
+                    FirebaseAuth.instance.currentUser!.uid,
+                  )
+                : Stream.value(0),
+            initialData: 0,
+            builder: (context, snapshot) {
+              final noLeidas = snapshot.data ?? 0;
+              return IconButton(
+                tooltip: 'Notificaciones',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NotificacionesPage(),
+                    ),
+                  );
+                },
+                icon: Badge(
+                  isLabelVisible: noLeidas > 0,
+                  label: Text(noLeidas > 9 ? '9+' : '$noLeidas'),
+                  child: const Icon(Icons.notifications_none),
+                ),
+              );
+            },
           ),
 
           IconButton(

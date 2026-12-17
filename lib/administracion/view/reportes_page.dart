@@ -10,21 +10,38 @@ import '../bloc/reportes_event.dart';
 import '../bloc/reportes_state.dart';
 import '../repository/reportes_repository.dart';
 import 'reporte_detalle_page.dart';
+import '../../usuarios/usuario_servicio.dart';
+import 'reportes_page.dart';
 
 const _accent = Color(0xFF087F8C);
 
 class ReportesPage extends StatelessWidget {
-  const ReportesPage({super.key});
+  const ReportesPage({
+    super.key,
+    this.estatusInicial,
+    this.categoriaInicial,
+  });
+
+  final EstatusReporte? estatusInicial;
+  final String? categoriaInicial;
 
   @override
   Widget build(BuildContext context) {
-    final repository = ReportesRepository();
-    return RepositoryProvider.value(
-      value: repository,
+    return RepositoryProvider(
+      create: (_) => ReportesRepository(),
       child: BlocProvider(
-        create: (_) =>
-            ReportesBloc(repository: repository)
-              ..add(const ReportesSuscripcionIniciada()),
+        create: (context) {
+          final bloc = ReportesBloc(
+            repository: context.read<ReportesRepository>(),
+          )..add(const ReportesSuscripcionIniciada());
+          if (estatusInicial != null) {
+            bloc.add(ReportesEstatusFiltrado(estatusInicial));
+          }
+          if (categoriaInicial != null) {
+            bloc.add(ReportesCategoriaFiltrada(categoriaInicial));
+          }
+          return bloc;
+        },
         child: const _ReportesView(),
       ),
     );
@@ -194,159 +211,176 @@ class _ReportesViewState extends State<_ReportesView> {
   Widget build(BuildContext context) {
     final uidActual = FirebaseAuth.instance.currentUser?.uid;
 
-    return DefaultTabController(
-      length: 2,
-      child: BlocConsumer<ReportesBloc, ReportesState>(
-        listener: (context, state) {
-          if (state.mensajeError != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.mensajeError!)),
-            );
-          }
-        },
-        builder: (context, state) {
-          final todos = state.reportesFiltrados();
-          final misReportes = uidActual == null
-              ? <Reporte>[]
-              : state.reportesFiltrados(soloUsuarioId: uidActual);
+    return StreamBuilder<String>(
+      stream: uidActual != null
+          ? UsuarioServicio().escucharRol(uidActual)
+          : Stream.value('invitado'),
+      initialData: 'invitado',
+      builder: (context, rolSnapshot) {
+        final permisos = Permisos(rolSnapshot.data ?? 'invitado');
 
-          return Scaffold(
-            appBar: AppBar(
-              backgroundColor: _accent,
-              foregroundColor: Colors.white,
-              title: const Text('Reportes'),
-              actions: [
-                IconButton(
-                  tooltip: 'Filtrar reportes',
-                  onPressed: () => _abrirFiltros(context, state),
-                  icon: Badge(
-                    isLabelVisible:
-                        state.categoriaFiltro != null ||
-                        state.estatusFiltro != null ||
-                        state.filtroFecha != FiltroFecha.todos,
-                    child: const Icon(Icons.filter_list),
+        return DefaultTabController(
+          length: 2,
+          child: BlocConsumer<ReportesBloc, ReportesState>(
+            listener: (context, state) {
+              if (state.mensajeError != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(state.mensajeError!)),
+                );
+              }
+            },
+            builder: (context, state) {
+              final todos = state.reportesFiltrados(
+                uidActual: uidActual,
+                esAdministrador: permisos.esAdministrador,
+              );
+              final misReportes = uidActual == null
+                  ? <Reporte>[]
+                  : state.reportesFiltrados(
+                      soloUsuarioId: uidActual,
+                      uidActual: uidActual,
+                      esAdministrador: permisos.esAdministrador,
+                    );
+
+              return Scaffold(
+                appBar: AppBar(
+                  backgroundColor: _accent,
+                  foregroundColor: Colors.white,
+                  title: const Text('Reportes'),
+                  actions: [
+                    IconButton(
+                      tooltip: 'Filtrar reportes',
+                      onPressed: () => _abrirFiltros(context, state),
+                      icon: Badge(
+                        isLabelVisible:
+                            state.categoriaFiltro != null ||
+                            state.estatusFiltro != null ||
+                            state.filtroFecha != FiltroFecha.todos,
+                        child: const Icon(Icons.filter_list),
+                      ),
+                    ),
+                  ],
+                  bottom: const TabBar(
+                    labelColor: Colors.white,
+                    unselectedLabelColor: Colors.white70,
+                    indicatorColor: Colors.white,
+                    tabs: [
+                      Tab(text: 'Todos los reportes'),
+                      Tab(text: 'Mis reportes'),
+                    ],
                   ),
                 ),
-              ],
-              bottom: const TabBar(
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white70,
-                indicatorColor: Colors.white,
-                tabs: [
-                  Tab(text: 'Todos los reportes'),
-                  Tab(text: 'Mis reportes'),
-                ],
-              ),
-            ),
-            body: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: TextField(
-                    controller: _busquedaController,
-                    onChanged: (valor) => context
-                        .read<ReportesBloc>()
-                        .add(ReportesBusquedaCambiada(valor)),
-                    decoration: InputDecoration(
-                      hintText: 'Buscar por título, categoría o ubicación...',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: state.busqueda.isNotEmpty
-                          ? IconButton(
+                body: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: TextField(
+                        controller: _busquedaController,
+                        onChanged: (valor) => context
+                            .read<ReportesBloc>()
+                            .add(ReportesBusquedaCambiada(valor)),
+                        decoration: InputDecoration(
+                          hintText: 'Buscar por título, categoría o ubicación...',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: state.busqueda.isNotEmpty
+                              ? IconButton(
+                                  onPressed: () {
+                                    _busquedaController.clear();
+                                    context
+                                        .read<ReportesBloc>()
+                                        .add(const ReportesBusquedaCambiada(''));
+                                  },
+                                  icon: const Icon(Icons.close),
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: const Color(0xFFF3F6F6),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                        ),
+                      ),
+                    ),
+                    if (state.tieneFiltrosActivos)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  if (state.categoriaFiltro != null)
+                                    InputChip(
+                                      label: Text(state.categoriaFiltro!),
+                                      onDeleted: () => context
+                                          .read<ReportesBloc>()
+                                          .add(const ReportesCategoriaFiltrada(null)),
+                                    ),
+                                  if (state.estatusFiltro != null)
+                                    InputChip(
+                                      label: Text(state.estatusFiltro!.etiqueta),
+                                      onDeleted: () => context
+                                          .read<ReportesBloc>()
+                                          .add(const ReportesEstatusFiltrado(null)),
+                                    ),
+                                  if (state.filtroFecha != FiltroFecha.todos)
+                                    InputChip(
+                                      label: Text(state.filtroFecha.etiqueta),
+                                      onDeleted: () => context
+                                          .read<ReportesBloc>()
+                                          .add(
+                                            const ReportesFechaFiltrada(
+                                              FiltroFecha.todos,
+                                            ),
+                                          ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            TextButton(
                               onPressed: () {
                                 _busquedaController.clear();
                                 context
                                     .read<ReportesBloc>()
-                                    .add(const ReportesBusquedaCambiada(''));
+                                    .add(const ReportesFiltrosLimpiados());
                               },
-                              icon: const Icon(Icons.close),
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: const Color(0xFFF3F6F6),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                    ),
-                  ),
-                ),
-                if (state.tieneFiltrosActivos)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              if (state.categoriaFiltro != null)
-                                InputChip(
-                                  label: Text(state.categoriaFiltro!),
-                                  onDeleted: () => context
-                                      .read<ReportesBloc>()
-                                      .add(const ReportesCategoriaFiltrada(null)),
-                                ),
-                              if (state.estatusFiltro != null)
-                                InputChip(
-                                  label: Text(state.estatusFiltro!.etiqueta),
-                                  onDeleted: () => context
-                                      .read<ReportesBloc>()
-                                      .add(const ReportesEstatusFiltrado(null)),
-                                ),
-                              if (state.filtroFecha != FiltroFecha.todos)
-                                InputChip(
-                                  label: Text(state.filtroFecha.etiqueta),
-                                  onDeleted: () => context
-                                      .read<ReportesBloc>()
-                                      .add(
-                                        const ReportesFechaFiltrada(
-                                          FiltroFecha.todos,
-                                        ),
-                                      ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            _busquedaController.clear();
-                            context
-                                .read<ReportesBloc>()
-                                .add(const ReportesFiltrosLimpiados());
-                          },
-                          child: const Text('Limpiar'),
-                        ),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child: state.status == ReportesStatus.cargando &&
-                          state.reportes.isEmpty
-                      ? const Center(child: CircularProgressIndicator())
-                      : TabBarView(
-                          children: [
-                            _ListaReportes(
-                              reportes: todos,
-                              tieneFiltros: state.tieneFiltrosActivos,
-                              mensajeVacio:
-                                  'Aún no hay reportes registrados.',
-                            ),
-                            _ListaReportes(
-                              reportes: misReportes,
-                              tieneFiltros: state.tieneFiltrosActivos,
-                              mensajeVacio:
-                                  'Todavía no has creado ningún reporte.',
+                              child: const Text('Limpiar'),
                             ),
                           ],
                         ),
+                      ),
+                    Expanded(
+                      child: state.status == ReportesStatus.cargando &&
+                              state.reportes.isEmpty
+                          ? const Center(child: CircularProgressIndicator())
+                          : TabBarView(
+                              children: [
+                                _ListaReportes(
+                                  reportes: todos,
+                                  tieneFiltros: state.tieneFiltrosActivos,
+                                  mensajeVacio:
+                                      'Aún no hay reportes registrados.',
+                                ),
+                                _ListaReportes(
+                                  reportes: misReportes,
+                                  tieneFiltros: state.tieneFiltrosActivos,
+                                  mensajeVacio:
+                                      'Todavía no has creado ningún reporte.',
+                                ),
+                              ],
+                            ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

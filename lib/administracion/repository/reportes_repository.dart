@@ -49,55 +49,7 @@ class ReportesRepository {
       if (!doc.exists || doc.data() == null) return null;
       return Reporte.fromMap(doc.data()!, id: doc.id);
     });
-  }
-
-  /// Agrega o quita el apoyo del usuario actual usando una transacción segura.
-  Future<bool> alternarApoyo(String reporteId) async {
-    try {
-      final user = _firebaseAuth.currentUser;
-      if (user == null || user.isAnonymous) {
-        throw const ReportesException(
-          'Inicia sesión con una cuenta registrada para apoyar reportes.',
-        );
-      }
-
-      final docRef = _reportesRef.doc(reporteId);
-      var apoyoAgregado = false;
-
-      await _firestore.runTransaction((transaction) async {
-        final snapshot = await transaction.get(docRef);
-        if (!snapshot.exists || snapshot.data() == null) {
-          throw const ReportesException('El reporte ya no existe.');
-        }
-
-        final data = snapshot.data()!;
-        final apoyos = List<String>.from(data['apoyos'] as List? ?? const []);
-
-        if (apoyos.contains(user.uid)) {
-          apoyos.remove(user.uid);
-          apoyoAgregado = false;
-        } else {
-          apoyos.add(user.uid);
-          apoyoAgregado = true;
-        }
-
-        transaction.update(docRef, {
-          'apoyos': apoyos,
-          'totalApoyos': apoyos.length,
-        });
-      });
-
-      return apoyoAgregado;
-    } on ReportesException {
-      rethrow;
-    } on FirebaseException catch (e) {
-      throw ReportesException(_mapearErrorFirestore(e));
-    } catch (_) {
-      throw const ReportesException(
-        'No se pudo actualizar tu apoyo. Intenta nuevamente.',
-      );
-    }
-  }
+  } 
 
   /// Escucha el historial de cambios de estatus de un reporte en tiempo real.
   Stream<List<HistorialEstatus>> observarHistorialEstatus(String reporteId) {
@@ -230,6 +182,138 @@ class ReportesRepository {
         return 'La solicitud tardó demasiado. Intenta de nuevo.';
       default:
         return 'Error al comunicarse con la base de datos (${e.code}).';
+    }
+  }
+
+
+  /// Obtiene un reporte puntual por ID (usado al abrir una notificación).
+  Future<Reporte?> obtenerReportePorId(String reporteId) async {
+    final doc = await _reportesRef.doc(reporteId).get();
+    if (!doc.exists || doc.data() == null) return null;
+    return Reporte.fromMap(doc.data()!, id: doc.id);
+  }
+
+  /// Elimina un reporte de Firestore y limpia sus comentarios asociados.
+  Future<void> eliminarReporte(String reporteId) async {
+    try {
+      final user = _firebaseAuth.currentUser;
+      if (user == null || user.isAnonymous) {
+        throw const ReportesException(
+          'Debes iniciar sesión para eliminar un reporte.',
+        );
+      }
+
+      // Intenta limpiar comentarios asociados (permitido para administradores).
+      try {
+        final comentarios = await _firestore
+            .collection('comentarios')
+            .where('reporteId', isEqualTo: reporteId)
+            .get();
+
+        if (comentarios.docs.isNotEmpty) {
+          final batch = _firestore.batch();
+          for (final doc in comentarios.docs) {
+            batch.delete(doc.reference);
+          }
+          await batch.commit();
+        }
+      } catch (_) {
+        // Si no hay permisos para limpiar comentarios ajenos, continúa con el reporte.
+      }
+
+      await _reportesRef.doc(reporteId).delete();
+    } on ReportesException {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw ReportesException(_mapearErrorFirestore(e));
+    } catch (_) {
+      throw const ReportesException(
+        'No se pudo eliminar el reporte. Intenta nuevamente.',
+      );
+    }
+  }
+
+  // Agrega o quita el apoyo del usuario actual usando una transacción segura
+  // y notifica al autor del reporte cuando recibe un nuevo apoyo.
+  Future<bool> alternarApoyo(String reporteId) async {
+    try {
+      final user = _firebaseAuth.currentUser;
+      if (user == null || user.isAnonymous) {
+        throw const ReportesException(
+          'Inicia sesión con una cuenta registrada para apoyar reportes.',
+        );
+      }
+
+      final docRef = _reportesRef.doc(reporteId);
+      var apoyoAgregado = false;
+      var uidAutorReporte = '';
+      var tituloReporte = 'tu reporte';
+
+      await _firestore.runTransaction((transaction) async {
+        final snapshot = await transaction.get(docRef);
+        if (!snapshot.exists || snapshot.data() == null) {
+          throw const ReportesException('El reporte ya no existe.');
+        }
+
+        final data = snapshot.data()!;
+        uidAutorReporte =
+            (data['usuarioId'] as String?) ??
+            (data['uidUsuario'] as String?) ??
+            '';
+        tituloReporte = (data['titulo'] as String?) ?? 'tu reporte';
+
+        final apoyos = List<String>.from(data['apoyos'] as List? ?? const []);
+
+        if (apoyos.contains(user.uid)) {
+          apoyos.remove(user.uid);
+          apoyoAgregado = false;
+        } else {
+          apoyos.add(user.uid);
+          apoyoAgregado = true;
+        }
+
+        transaction.update(docRef, {
+          'apoyos': apoyos,
+          'totalApoyos': apoyos.length,
+        });
+      });
+
+      // Notifica solo al autor del reporte cuando otro usuario agrega un apoyo.
+      if (apoyoAgregado &&
+          uidAutorReporte.isNotEmpty &&
+          uidAutorReporte != user.uid) {
+        try {
+          final usuarioServicio = UsuarioServicio();
+          var nombre = await usuarioServicio.obtenerNombre(user.uid);
+          if (nombre.isEmpty) {
+            nombre = user.displayName?.trim().isNotEmpty == true
+                ? user.displayName!.trim()
+                : (user.email?.split('@').first ?? 'Un ciudadano');
+          }
+
+          await _firestore.collection('notificaciones').add({
+            'uidDestino': uidAutorReporte,
+            'reporteId': reporteId,
+            'titulo': 'Nuevo apoyo en tu reporte',
+            'mensaje': '$nombre apoyó tu reporte "$tituloReporte".',
+            'tipo': 'nuevo_apoyo',
+            'leida': false,
+            'fechaCreacion': FieldValue.serverTimestamp(),
+          });
+        } catch (_) {
+          // Si falla el aviso, el apoyo ya quedó guardado correctamente.
+        }
+      }
+
+      return apoyoAgregado;
+    } on ReportesException {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw ReportesException(_mapearErrorFirestore(e));
+    } catch (_) {
+      throw const ReportesException(
+        'No se pudo actualizar tu apoyo. Intenta nuevamente.',
+      );
     }
   }
 }

@@ -90,6 +90,30 @@ class ComentariosRepository {
         'editado': false,
         'fechaCreacion': FieldValue.serverTimestamp(),
       });
+      // PARA NOTIFICACIONES, esto notifica al autor del reporte si quien comenta es otra persona.
+      final reporteDoc = await _firestore
+          .collection('reportes')
+          .doc(reporteId)
+          .get();
+      final reporteData = reporteDoc.data();
+      final uidAutorReporte =
+          (reporteData?['usuarioId'] as String?) ??
+          (reporteData?['uidUsuario'] as String?) ??
+          '';
+      final tituloReporte =
+          (reporteData?['titulo'] as String?) ?? 'tu reporte';
+
+      if (uidAutorReporte.isNotEmpty && uidAutorReporte != user.uid) {
+        await _firestore.collection('notificaciones').add({
+          'uidDestino': uidAutorReporte,
+          'reporteId': reporteId,
+          'titulo': 'Nuevo comentario en tu reporte',
+          'mensaje': '$nombre comentó en "$tituloReporte": $textoLimpio',
+          'tipo': 'nuevo_comentario',
+          'leida': false,
+          'fechaCreacion': FieldValue.serverTimestamp(),
+        });
+      }
     } on ComentariosException {
       rethrow;
     } on FirebaseException catch (e) {
