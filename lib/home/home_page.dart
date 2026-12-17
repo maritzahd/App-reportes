@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../authentication/repository/authentication_repository.dart';
 
+import '../administracion/view/reportes_page.dart';
+
 const _accent = Color(0xFF087F8C);
 
 const _sections = <(String, IconData, String)>[
@@ -272,6 +274,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   void openSection((String, IconData, String) section) {
+    if (section.$1 == 'Reportes') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ReportesPage()),
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
