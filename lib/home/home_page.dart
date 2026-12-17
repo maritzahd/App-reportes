@@ -435,7 +435,7 @@ class _HomePageState extends State<HomePage> {
                 if (busy) const LinearProgressIndicator(),
 
                 Text(
-                  'Hola, $name',
+                  'Bienvenido',
                   style: const TextStyle(
                     fontSize: 25,
                     fontWeight: FontWeight.bold,

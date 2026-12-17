@@ -91,6 +91,9 @@ class AuthenticationRepository {
   /// Convierte los errores de Firebase en mensajes comprensibles.
   String _getErrorMessage(firebase_auth.FirebaseAuthException e) {
     switch (e.code) {
+      case 'operation-not-allowed':
+        return 'El acceso con correo y contraseña no está habilitado en Firebase Authentication.';
+
       case 'email-already-in-use':
         return 'Este correo electrónico ya está registrado.';
 
