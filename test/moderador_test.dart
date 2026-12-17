@@ -27,4 +27,14 @@ void main() {
       isEmpty,
     );
   });
+
+  test('sin ubicación se envía null al servidor', () {
+    final sin = Reporte.fromMap({'fechaCreacion': DateTime(2026)}).toMap();
+    expect(sin['latitud'], isNull);
+    expect(sin['longitud'], isNull);
+    final con = Reporte.fromMap(
+      {'latitud': 1, 'longitud': 0, 'fechaCreacion': DateTime(2026)},
+    ).toMap();
+    expect(con['latitud'], 1.0);
+  });
 }

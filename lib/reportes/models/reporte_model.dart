@@ -63,8 +63,9 @@ class Reporte {
       'descripcion': descripcion,
       'fotosUrls': fotosUrls,
       'moderacion': moderacion,
-      'latitud': latitud,
-      'longitud': longitud,
+      // (0, 0) significa sin ubicación: en el servidor se guarda como null.
+      'latitud': latitud == 0 && longitud == 0 ? null : latitud,
+      'longitud': latitud == 0 && longitud == 0 ? null : longitud,
       'direccion': direccion,
       'estatus': estatus,
       'categoria': categoria,

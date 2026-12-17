@@ -20,7 +20,9 @@ class UbicacionService {
   final Geocoding _geocoding;
 
   /// Obtiene la posición actual por GPS y la convierte a dirección legible.
-  Future<UbicacionObtenida> obtenerUbicacionActual() async {
+  Future<UbicacionObtenida> obtenerUbicacionActual({
+    Duration espera = const Duration(seconds: 15),
+  }) async {
     final servicioActivo = await Geolocator.isLocationServiceEnabled();
     if (!servicioActivo) {
       throw Exception('Activa el GPS del dispositivo para continuar');
@@ -42,9 +44,9 @@ class UbicacionService {
     }
 
     final posicion = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
+      locationSettings: LocationSettings(
         accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 15),
+        timeLimit: espera,
       ),
     );
 
@@ -60,13 +62,33 @@ class UbicacionService {
     );
   }
 
+  /// Última posición que el celular recuerda y cuándo se tomó, si existe.
+  Future<(UbicacionObtenida, DateTime)?> obtenerUltimaConocida() async {
+    try {
+      final posicion = await Geolocator.getLastKnownPosition();
+      if (posicion == null) return null;
+
+      final ubicacion = UbicacionObtenida(
+        latitud: posicion.latitude,
+        longitud: posicion.longitude,
+        direccion: await obtenerDireccion(
+          posicion.latitude,
+          posicion.longitude,
+        ),
+      );
+      return (ubicacion, posicion.timestamp.toLocal());
+    } catch (_) {
+      // Sin permiso o en una plataforma que no la ofrece.
+      return null;
+    }
+  }
+
   /// Convierte coordenadas en una dirección legible; si falla, devuelve las coordenadas.
   Future<String> obtenerDireccion(double latitud, double longitud) async {
     try {
-      final lugares = await _geocoding.placemarkFromCoordinates(
-        latitud,
-        longitud,
-      );
+      final lugares = await _geocoding
+          .placemarkFromCoordinates(latitud, longitud)
+          .timeout(const Duration(seconds: 10));
 
       if (lugares.isEmpty) {
         return _formatearCoordenadas(latitud, longitud);

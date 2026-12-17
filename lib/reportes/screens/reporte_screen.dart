@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../base_datos_local/models/reporte_pendiente.dart';
@@ -14,6 +16,7 @@ import '../services/reporte_service.dart';
 import '../services/ubicacion_service.dart';
 import '../widgets/mapa_selector_screen.dart';
 import '../widgets/selector_imagenes.dart';
+import '../widgets/tarjeta_ubicacion.dart';
 
 const _accent = Color(0xFF087F8C);
 
@@ -38,36 +41,105 @@ class _ReporteScreenState extends State<ReporteScreen> {
   UbicacionObtenida? _ubicacion;
   bool _buscandoUbicacion = false;
   bool _enviando = false;
+  bool _hayInternet = true;
+  bool _gpsFallo = false;
+  // Descarta una respuesta del GPS que llegue después de elegir en el mapa.
+  int _peticionUbicacion = 0;
+  StreamSubscription<List<ConnectivityResult>>? _conexion;
 
   @override
   void initState() {
     super.initState();
+    // shortcut: "hay red" no garantiza que haya internet; si molesta,
+    // comprobar con una petición real.
+    Connectivity().checkConnectivity().then(_actualizarConexion);
+    _conexion =
+        Connectivity().onConnectivityChanged.listen(_actualizarConexion);
     _obtenerUbicacionGps(silencioso: true);
+  }
+
+  void _actualizarConexion(List<ConnectivityResult> redes) {
+    if (mounted) setState(() => _hayInternet = hayRed(redes));
   }
 
   @override
   void dispose() {
     _tituloController.dispose();
     _descripcionController.dispose();
+    _conexion?.cancel();
     super.dispose();
   }
 
   Future<void> _obtenerUbicacionGps({bool silencioso = false}) async {
+    final peticion = ++_peticionUbicacion;
     setState(() => _buscandoUbicacion = true);
     try {
-      final ubicacion = await _ubicacionService.obtenerUbicacionActual();
-      if (!mounted) return;
+      // Sin red el GPS tarda más en encontrar la posición.
+      final conRed = hayRed(await Connectivity().checkConnectivity());
+      final ubicacion = await _ubicacionService.obtenerUbicacionActual(
+        espera: Duration(seconds: conRed ? 15 : 60),
+      );
+      if (!mounted || peticion != _peticionUbicacion) return;
       setState(() => _ubicacion = ubicacion);
     } catch (e) {
-      if (!mounted || silencioso) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-      );
+      if (!mounted || silencioso || peticion != _peticionUbicacion) return;
+      if (await _ofrecerUltimaUbicacion(peticion)) return;
+      if (!mounted) return;
+      _gpsFallo = true;
+      _mostrarMensaje(e is TimeoutException
+          ? 'No se pudo obtener tu ubicación. Intenta en un lugar abierto.'
+          : e.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) {
+      if (mounted && peticion == _peticionUbicacion) {
         setState(() => _buscandoUbicacion = false);
       }
     }
+  }
+
+  Future<bool> _ofrecerUltimaUbicacion(int peticion) async {
+    final ultima = await _ubicacionService.obtenerUltimaConocida();
+    if (ultima == null || !mounted || peticion != _peticionUbicacion) {
+      return false;
+    }
+
+    final (ubicacion, fecha) = ultima;
+    final usar = await _confirmar(
+      titulo: 'Ubicación aproximada',
+      mensaje: 'No se pudo obtener tu ubicación actual. La última conocida es '
+          'del ${DateFormat('dd/MM/yyyy HH:mm').format(fecha)}:\n\n'
+          '${ubicacion.direccion}',
+      accion: 'Usar esta',
+    );
+    if (!usar || !mounted || peticion != _peticionUbicacion) return false;
+
+    setState(() => _ubicacion = ubicacion);
+    return true;
+  }
+
+  Future<bool> _confirmar({
+    required String titulo,
+    required String mensaje,
+    required String accion,
+  }) async {
+    final respuesta = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(titulo),
+        content: Text(mensaje),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(accion),
+          ),
+        ],
+      ),
+    );
+    return respuesta == true;
   }
 
   Future<void> _agregarImagen(File archivo) async {
@@ -99,7 +171,11 @@ class _ReporteScreenState extends State<ReporteScreen> {
     );
 
     if (resultado != null && mounted) {
-      setState(() => _ubicacion = resultado);
+      setState(() {
+        _peticionUbicacion++;
+        _buscandoUbicacion = false;
+        _ubicacion = resultado;
+      });
     }
   }
 
@@ -111,15 +187,39 @@ class _ReporteScreenState extends State<ReporteScreen> {
       return;
     }
 
-    if (_ubicacion == null) {
-      _mostrarMensaje('Selecciona o obtén la ubicación del reporte');
-      return;
-    }
-
     final usuario = FirebaseAuth.instance.currentUser;
     if (usuario == null) {
       _mostrarMensaje('Debes iniciar sesión para crear un reporte');
       return;
+    }
+
+    var ubicacion = _ubicacion;
+    if (ubicacion == null) {
+      // Solo se envía sin ubicación si el GPS falló y no hay mapa.
+      final conRed = hayRed(await Connectivity().checkConnectivity());
+      if (!mounted) return;
+
+      if (conRed || !_gpsFallo) {
+        _mostrarMensaje(conRed
+            ? 'Usa tu ubicación actual o selecciónala en el mapa'
+            : 'Toca "Usar ubicación actual" para obtener tu posición');
+        return;
+      }
+
+      final enviar = await _confirmar(
+        titulo: 'Enviar sin ubicación',
+        mensaje: 'No se pudo obtener tu ubicación y el mapa necesita '
+            'internet. El reporte no aparecerá en el mapa: indica en la '
+            'descripción dónde está el problema.',
+        accion: 'Enviar así',
+      );
+      if (!enviar || !mounted) return;
+
+      ubicacion = const UbicacionObtenida(
+        latitud: 0,
+        longitud: 0,
+        direccion: 'Sin ubicación',
+      );
     }
 
     setState(() => _enviando = true);
@@ -127,10 +227,11 @@ class _ReporteScreenState extends State<ReporteScreen> {
     try {
       final enLinea = !AlmacenLocal.disponible ||
           hayRed(await Connectivity().checkConnectivity());
-      var revisado = false;
+      // Sin ubicación no hay con qué buscar duplicados.
+      var revisado = _ubicacion == null;
 
       // Sin red la búsqueda de duplicados se hace al sincronizar.
-      if (enLinea) {
+      if (enLinea && _ubicacion != null) {
         List<ReporteCercano>? cercanos;
         try {
           cercanos = await _reporteService
@@ -165,9 +266,9 @@ class _ReporteScreenState extends State<ReporteScreen> {
           titulo: _tituloController.text.trim(),
           descripcion: _descripcionController.text.trim(),
           fotos: [for (final imagen in _imagenes) imagen.path],
-          latitud: _ubicacion!.latitud,
-          longitud: _ubicacion!.longitud,
-          direccion: _ubicacion!.direccion,
+          latitud: ubicacion.latitud,
+          longitud: ubicacion.longitud,
+          direccion: ubicacion.direccion,
           fecha: DateTime.now(),
           revisado: revisado,
         );
@@ -186,9 +287,9 @@ class _ReporteScreenState extends State<ReporteScreen> {
           titulo: _tituloController.text,
           descripcion: _descripcionController.text,
           imagenes: _imagenes,
-          latitud: _ubicacion!.latitud,
-          longitud: _ubicacion!.longitud,
-          direccion: _ubicacion!.direccion,
+          latitud: ubicacion.latitud,
+          longitud: ubicacion.longitud,
+          direccion: ubicacion.direccion,
         );
       }
 
@@ -363,11 +464,12 @@ class _ReporteScreenState extends State<ReporteScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  _TarjetaUbicacion(
-                    ubicacion: _ubicacion,
+                  TarjetaUbicacion(
+                    direccion: _ubicacion?.direccion,
                     buscando: _buscandoUbicacion,
                     habilitado: !_enviando,
-                    onUsarGps: _obtenerUbicacionGps,
+                    hayInternet: _hayInternet,
+                    onUsarActual: _obtenerUbicacionGps,
                     onAbrirMapa: _abrirMapaSelector,
                   ),
                   const SizedBox(height: 24),
@@ -397,89 +499,6 @@ class _ReporteScreenState extends State<ReporteScreen> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TarjetaUbicacion extends StatelessWidget {
-  final UbicacionObtenida? ubicacion;
-  final bool buscando;
-  final bool habilitado;
-  final VoidCallback onUsarGps;
-  final VoidCallback onAbrirMapa;
-
-  const _TarjetaUbicacion({
-    required this.ubicacion,
-    required this.buscando,
-    required this.habilitado,
-    required this.onUsarGps,
-    required this.onAbrirMapa,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.location_on_outlined, color: _accent),
-                SizedBox(width: 8),
-                Text(
-                  'Ubicación',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE1EFF0),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: buscando
-                  ? const Text('Obteniendo ubicación por GPS...')
-                  : Text(
-                      ubicacion?.direccion ??
-                          'Aún no se ha seleccionado una ubicación.',
-                      style: TextStyle(
-                        color: ubicacion == null
-                            ? Colors.black54
-                            : Colors.black87,
-                      ),
-                    ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: habilitado && !buscando ? onUsarGps : null,
-                    icon: const Icon(Icons.my_location),
-                    label: const Text('Usar GPS'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: habilitado ? onAbrirMapa : null,
-                    icon: const Icon(Icons.map_outlined),
-                    label: const Text('Mapa'),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ),
       ),
     );
