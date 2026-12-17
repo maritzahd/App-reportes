@@ -336,9 +336,7 @@ class _HomePageState extends State<HomePage> {
 
     if (section.$1 == 'Reportes cercanos') {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const ReportesCercanosScreen(),
-        ),
+        MaterialPageRoute<void>(builder: (_) => const ReportesCercanosScreen()),
       );
       return;
     }

@@ -1,10 +1,21 @@
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../models/reporte_model.dart';
 import 'imagen_service.dart';
 import 'supabase_almacen_service.dart';
+
+class ReporteCercano {
+  final Reporte reporte;
+  final double distanciaMetros;
+
+  const ReporteCercano({
+    required this.reporte,
+    required this.distanciaMetros,
+  });
+}
 
 class ReporteService {
   ReporteService({
@@ -78,5 +89,50 @@ class ReporteService {
     required String categoria,
   }) async {
     await _coleccion.doc(reporteId).update({'categoria': categoria});
+  }
+
+  /// Busca reportes dentro de [radioMetros] respecto a las coordenadas indicadas.
+  Future<List<ReporteCercano>> buscarReportesCercanos({
+    required double latitud,
+    required double longitud,
+    double radioMetros = 50,
+    bool soloActivos = true,
+  }) async {
+    final deltaLat = (radioMetros / 111000) + 0.0005;
+
+    final snapshot = await _coleccion
+        .where('latitud', isGreaterThanOrEqualTo: latitud - deltaLat)
+        .where('latitud', isLessThanOrEqualTo: latitud + deltaLat)
+        .get();
+
+    final List<ReporteCercano> cercanos = [];
+
+    for (final doc in snapshot.docs) {
+      final reporte = Reporte.fromMap(doc.data(), id: doc.id);
+
+      if (soloActivos && reporte.estatus == 'resuelto') {
+        continue;
+      }
+
+      if (reporte.latitud == 0 && reporte.longitud == 0) {
+        continue;
+      }
+
+      final distancia = Geolocator.distanceBetween(
+        latitud,
+        longitud,
+        reporte.latitud,
+        reporte.longitud,
+      );
+
+      if (distancia <= radioMetros) {
+        cercanos.add(
+          ReporteCercano(reporte: reporte, distanciaMetros: distancia),
+        );
+      }
+    }
+
+    cercanos.sort((a, b) => a.distanciaMetros.compareTo(b.distanciaMetros));
+    return cercanos;
   }
 }

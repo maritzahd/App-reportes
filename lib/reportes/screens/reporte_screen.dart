@@ -98,6 +98,19 @@ class _ReporteScreenState extends State<ReporteScreen> {
     setState(() => _enviando = true);
 
     try {
+      final cercanos = await _reporteService.buscarReportesCercanos(
+        latitud: _ubicacion!.latitud,
+        longitud: _ubicacion!.longitud,
+        radioMetros: 50,
+      );
+
+      if (!mounted) return;
+
+      if (cercanos.isNotEmpty) {
+        final continuar = await _confirmarPosibleDuplicado(cercanos);
+        if (!continuar || !mounted) return;
+      }
+
       await _reporteService.crearReporte(
         usuarioId: usuario.uid,
         titulo: _tituloController.text,
@@ -119,6 +132,77 @@ class _ReporteScreenState extends State<ReporteScreen> {
         setState(() => _enviando = false);
       }
     }
+  }
+
+  Future<bool> _confirmarPosibleDuplicado(List<ReporteCercano> cercanos) async {
+    final visibles = cercanos.take(3).toList();
+
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Posible reporte duplicado'),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Ya existen reportes activos a menos de 50 metros de esta ubicación:',
+              ),
+              const SizedBox(height: 12),
+              for (final item in visibles)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE1EFF0),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.reporte.titulo,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'A ${item.distanciaMetros.round()} m · ${item.reporte.categoria}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (cercanos.length > visibles.length)
+                Text(
+                  'Y ${cercanos.length - visibles.length} reporte(s) más.',
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              const SizedBox(height: 4),
+              const Text('¿Seguro que deseas enviarlo como un reporte nuevo?'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _accent),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Enviar igual'),
+          ),
+        ],
+      ),
+    );
+
+    return confirmado == true;
   }
 
   void _mostrarMensaje(String texto) {
