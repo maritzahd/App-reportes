@@ -3,138 +3,349 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
-import '../../models/reporte.dart';
+import '../../reportes/models/estatus_reporte.dart';
+import '../../reportes/models/reporte_model.dart';
 import '../bloc/reportes_bloc.dart';
 import '../bloc/reportes_event.dart';
 import '../bloc/reportes_state.dart';
 import '../repository/reportes_repository.dart';
+import 'reporte_detalle_page.dart';
 
 const _accent = Color(0xFF087F8C);
-const _accentSoft = Color(0xFFE1EFF0);
 
 class ReportesPage extends StatelessWidget {
   const ReportesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => ReportesBloc(
-        reportesRepository: ReportesRepository(),
-      )..add(const ReportesSuscripcionSolicitada()),
-      child: const _ReportesView(),
+    final repository = ReportesRepository();
+    return RepositoryProvider.value(
+      value: repository,
+      child: BlocProvider(
+        create: (_) =>
+            ReportesBloc(repository: repository)
+              ..add(const ReportesSuscripcionIniciada()),
+        child: const _ReportesView(),
+      ),
     );
   }
 }
 
-class _ReportesView extends StatelessWidget {
+class _ReportesView extends StatefulWidget {
   const _ReportesView();
 
   @override
+  State<_ReportesView> createState() => _ReportesViewState();
+}
+
+class _ReportesViewState extends State<_ReportesView> {
+  final TextEditingController _busquedaController = TextEditingController();
+
+  @override
+  void dispose() {
+    _busquedaController.dispose();
+    super.dispose();
+  }
+
+  void _abrirFiltros(BuildContext context, ReportesState state) {
+    final bloc = context.read<ReportesBloc>();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) {
+        String? categoriaSel = state.categoriaFiltro;
+        EstatusReporte? estatusSel = state.estatusFiltro;
+        FiltroFecha fechaSel = state.filtroFecha;
+
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            'Filtrar reportes',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () {
+                              setModalState(() {
+                                categoriaSel = null;
+                                estatusSel = null;
+                                fechaSel = FiltroFecha.todos;
+                              });
+                            },
+                            child: const Text('Limpiar'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Categoría',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Todas'),
+                            selected: categoriaSel == null,
+                            onSelected: (_) =>
+                                setModalState(() => categoriaSel = null),
+                          ),
+                          for (final cat in categoriasReportes)
+                            ChoiceChip(
+                              label: Text(cat),
+                              selected: categoriaSel == cat,
+                              onSelected: (_) =>
+                                  setModalState(() => categoriaSel = cat),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Estatus',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Todos'),
+                            selected: estatusSel == null,
+                            onSelected: (_) =>
+                                setModalState(() => estatusSel = null),
+                          ),
+                          for (final est in EstatusReporte.values)
+                            ChoiceChip(
+                              label: Text(est.etiqueta),
+                              selected: estatusSel == est,
+                              onSelected: (_) =>
+                                  setModalState(() => estatusSel = est),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Fecha',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (final rango in FiltroFecha.values)
+                            ChoiceChip(
+                              label: Text(rango.etiqueta),
+                              selected: fechaSel == rango,
+                              onSelected: (_) =>
+                                  setModalState(() => fechaSel = rango),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _accent,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          onPressed: () {
+                            bloc.add(ReportesCategoriaFiltrada(categoriaSel));
+                            bloc.add(ReportesEstatusFiltrado(estatusSel));
+                            bloc.add(ReportesFechaFiltrada(fechaSel));
+                            Navigator.pop(ctx);
+                          },
+                          child: const Text('Aplicar filtros'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final uidActual = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uidActual = FirebaseAuth.instance.currentUser?.uid;
 
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: _accent,
-          foregroundColor: Colors.white,
-          title: const Text('Reportes'),
-          actions: [
-            IconButton(
-              tooltip: 'Cargar reportes de prueba',
-              icon: const Icon(Icons.playlist_add_outlined),
-              onPressed: () {
-                context
-                    .read<ReportesBloc>()
-                    .add(const ReportesPruebaSolicitados());
-              },
-            ),
-          ],
-          bottom: const TabBar(
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            tabs: [
-              Tab(text: 'Todos los reportes'),
-              Tab(text: 'Mis reportes'),
-            ],
-          ),
-        ),
-        body: BlocConsumer<ReportesBloc, ReportesState>(
-          listener: (context, state) {
-            if (state.mensajeError != null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(state.mensajeError!)),
-              );
-            } else if (state.mensajeExito != null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(state.mensajeExito!)),
-              );
-            }
-          },
-          builder: (context, state) {
-            if (state.status == ReportesStatus.cargando ||
-                state.status == ReportesStatus.inicial) {
-              return const Center(child: CircularProgressIndicator());
-            }
+      child: BlocConsumer<ReportesBloc, ReportesState>(
+        listener: (context, state) {
+          if (state.mensajeError != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.mensajeError!)),
+            );
+          }
+        },
+        builder: (context, state) {
+          final todos = state.reportesFiltrados();
+          final misReportes = uidActual == null
+              ? <Reporte>[]
+              : state.reportesFiltrados(soloUsuarioId: uidActual);
 
-            if (state.status == ReportesStatus.error) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.cloud_off, size: 56, color: _accent),
-                      const SizedBox(height: 12),
-                      Text(
-                        state.mensajeError ?? 'Ocurrió un error al cargar.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: _accent),
-                        onPressed: () {
-                          context
-                              .read<ReportesBloc>()
-                              .add(const ReportesSuscripcionSolicitada());
-                        },
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Reintentar'),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            final todos = state.reportes;
-            final misReportes =
-                todos.where((r) => r.usuarioId == uidActual).toList();
-
-            return Column(
-              children: [
-                if (state.cargandoAccion) const LinearProgressIndicator(),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _ListaReportes(
-                        reportes: todos,
-                        mensajeVacio:
-                            'Aún no hay reportes registrados. Puedes cargar ejemplos con el ícono superior.',
-                      ),
-                      _ListaReportes(
-                        reportes: misReportes,
-                        mensajeVacio: 'Todavía no has registrado reportes.',
-                      ),
-                    ],
+          return Scaffold(
+            appBar: AppBar(
+              backgroundColor: _accent,
+              foregroundColor: Colors.white,
+              title: const Text('Reportes'),
+              actions: [
+                IconButton(
+                  tooltip: 'Filtrar reportes',
+                  onPressed: () => _abrirFiltros(context, state),
+                  icon: Badge(
+                    isLabelVisible:
+                        state.categoriaFiltro != null ||
+                        state.estatusFiltro != null ||
+                        state.filtroFecha != FiltroFecha.todos,
+                    child: const Icon(Icons.filter_list),
                   ),
                 ),
               ],
-            );
-          },
-        ),
+              bottom: const TabBar(
+                labelColor: Colors.white,
+                unselectedLabelColor: Colors.white70,
+                indicatorColor: Colors.white,
+                tabs: [
+                  Tab(text: 'Todos los reportes'),
+                  Tab(text: 'Mis reportes'),
+                ],
+              ),
+            ),
+            body: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: TextField(
+                    controller: _busquedaController,
+                    onChanged: (valor) => context
+                        .read<ReportesBloc>()
+                        .add(ReportesBusquedaCambiada(valor)),
+                    decoration: InputDecoration(
+                      hintText: 'Buscar por título, categoría o ubicación...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: state.busqueda.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _busquedaController.clear();
+                                context
+                                    .read<ReportesBloc>()
+                                    .add(const ReportesBusquedaCambiada(''));
+                              },
+                              icon: const Icon(Icons.close),
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFFF3F6F6),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    ),
+                  ),
+                ),
+                if (state.tieneFiltrosActivos)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              if (state.categoriaFiltro != null)
+                                InputChip(
+                                  label: Text(state.categoriaFiltro!),
+                                  onDeleted: () => context
+                                      .read<ReportesBloc>()
+                                      .add(const ReportesCategoriaFiltrada(null)),
+                                ),
+                              if (state.estatusFiltro != null)
+                                InputChip(
+                                  label: Text(state.estatusFiltro!.etiqueta),
+                                  onDeleted: () => context
+                                      .read<ReportesBloc>()
+                                      .add(const ReportesEstatusFiltrado(null)),
+                                ),
+                              if (state.filtroFecha != FiltroFecha.todos)
+                                InputChip(
+                                  label: Text(state.filtroFecha.etiqueta),
+                                  onDeleted: () => context
+                                      .read<ReportesBloc>()
+                                      .add(
+                                        const ReportesFechaFiltrada(
+                                          FiltroFecha.todos,
+                                        ),
+                                      ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            _busquedaController.clear();
+                            context
+                                .read<ReportesBloc>()
+                                .add(const ReportesFiltrosLimpiados());
+                          },
+                          child: const Text('Limpiar'),
+                        ),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: state.status == ReportesStatus.cargando &&
+                          state.reportes.isEmpty
+                      ? const Center(child: CircularProgressIndicator())
+                      : TabBarView(
+                          children: [
+                            _ListaReportes(
+                              reportes: todos,
+                              tieneFiltros: state.tieneFiltrosActivos,
+                              mensajeVacio:
+                                  'Aún no hay reportes registrados.',
+                            ),
+                            _ListaReportes(
+                              reportes: misReportes,
+                              tieneFiltros: state.tieneFiltrosActivos,
+                              mensajeVacio:
+                                  'Todavía no has creado ningún reporte.',
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -143,10 +354,12 @@ class _ReportesView extends StatelessWidget {
 class _ListaReportes extends StatelessWidget {
   const _ListaReportes({
     required this.reportes,
+    required this.tieneFiltros,
     required this.mensajeVacio,
   });
 
   final List<Reporte> reportes;
+  final bool tieneFiltros;
   final String mensajeVacio;
 
   @override
@@ -158,10 +371,16 @@ class _ListaReportes extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.inbox_outlined, size: 64, color: Colors.black38),
+              Icon(
+                tieneFiltros ? Icons.search_off : Icons.inbox_outlined,
+                size: 56,
+                color: Colors.black38,
+              ),
               const SizedBox(height: 12),
               Text(
-                mensajeVacio,
+                tieneFiltros
+                    ? 'No se encontraron reportes con esos filtros.'
+                    : mensajeVacio,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.black54),
               ),
@@ -172,6 +391,7 @@ class _ListaReportes extends StatelessWidget {
     }
 
     final formatoFecha = DateFormat('dd/MM/yyyy HH:mm');
+    final repository = context.read<ReportesRepository>();
 
     return ListView.separated(
       padding: const EdgeInsets.all(16),
@@ -179,18 +399,25 @@ class _ListaReportes extends StatelessWidget {
       separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final reporte = reportes[index];
+        final estatus = EstatusReporte.desdeTexto(reporte.estatus);
+
         return Card(
           elevation: 0,
+          color: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: Colors.grey.shade200),
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFFE5ECEC)),
           ),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
             onTap: () {
-              // En el Paso 2 conectaremos aquí la Pantalla de Detalle.
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Seleccionaste: ${reporte.titulo}')),
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ReporteDetallePage(
+                    reporteInicial: reporte,
+                    repository: repository,
+                  ),
+                ),
               );
             },
             child: Padding(
@@ -206,7 +433,7 @@ class _ListaReportes extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: _accentSoft,
+                          color: const Color(0xFFE1EFF0),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -225,13 +452,13 @@ class _ListaReportes extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: reporte.estatus.color.withValues(alpha: 0.14),
+                          color: estatus.color.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          reporte.estatus.etiqueta,
+                          estatus.etiqueta,
                           style: TextStyle(
-                            color: reporte.estatus.color,
+                            color: estatus.color,
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                           ),
@@ -276,25 +503,27 @@ class _ListaReportes extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(
-                        Icons.thumb_up_alt_outlined,
+                      const Icon(
+                        Icons.thumb_up_outlined,
                         size: 15,
-                        color: Colors.grey.shade700,
+                        color: Colors.black54,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '${reporte.totalApoyos} apoyos',
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: Colors.grey.shade700,
+                          color: Colors.black54,
                         ),
                       ),
                       const Spacer(),
                       Text(
-                        formatoFecha.format(reporte.fechaCreacion),
+                        reporte.fechaCreacion != null
+                            ? formatoFecha.format(reporte.fechaCreacion!)
+                            : 'Sin fecha',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Colors.black54,

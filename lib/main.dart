@@ -8,12 +8,16 @@ import 'authentication/bloc/authentication_bloc.dart';
 import 'authentication/repository/authentication_repository.dart';
 import 'login/view/login_page.dart';
 import 'usuarios/acceso_usuario.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
+  await Supabase.initialize(
+    url: 'https://qvobhgzmsvvlenkpjzde.supabase.co',
+    publishableKey: 'sb_publishable_FxB2HWmOMUv3NrJplIvp8g_c5biq_LY',
+  );
   final authenticationRepository = AuthenticationRepository();
 
   await authenticationRepository.user.first;
