@@ -7,19 +7,24 @@ class UsuarioServicio {
   Future<void> guardarUsuario(User usuario) async {
     final referencia = _db.collection('usuarios').doc(usuario.uid);
 
-    await _db.runTransaction((transaction) async {
-      final documento = await transaction.get(referencia);
+    try {
+      await _db.runTransaction((transaction) async {
+        final documento = await transaction.get(referencia);
 
-      if (!documento.exists) {
-        transaction.set(referencia, {
-          'uid': usuario.uid,
-          'nombre': usuario.displayName ?? '',
-          'correo': usuario.email ?? '',
-          'rol': usuario.isAnonymous ? 'invitado' : 'usuario',
-          'fechaRegistro': FieldValue.serverTimestamp(),
-        });
-      }
-    });
+        if (!documento.exists) {
+          transaction.set(referencia, {
+            'uid': usuario.uid,
+            'nombre': usuario.displayName ?? '',
+            'correo': usuario.email ?? '',
+            'rol': usuario.isAnonymous ? 'invitado' : 'usuario',
+            'fechaRegistro': FieldValue.serverTimestamp(),
+          });
+        }
+      });
+    } on FirebaseException catch (e) {
+      // Sin conexión se entra con el perfil que Firestore guardó localmente.
+      if (e.code != 'unavailable') rethrow;
+    }
   }
 
   Stream<String> escucharRol(String uid) {
