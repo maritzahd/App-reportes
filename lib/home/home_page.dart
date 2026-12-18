@@ -33,7 +33,6 @@ const _sections = <(String, IconData, String)>[
   //('Notificaciones', Icons.notifications_none, 'Avisos y novedades'),
   ('Reportes', Icons.list_alt, 'Consulta de reportes'),
   ('Estadísticas', Icons.bar_chart_outlined, 'Resumen y métricas de reportes'),
-  ('Desafíos', Icons.emoji_events_outlined, 'Metas y participación'),
   ('Zonas prioritarias', Icons.priority_high, 'Problemas más urgentes'),
   ('Revisión de imágenes', Icons.image_search, 'Fotografías marcadas'),
 ];
@@ -292,17 +291,16 @@ class _HomePageState extends State<HomePage> {
       context: context,
       builder: (ctx) => SimpleDialog(
         title: const Text('Mi cuenta'),
-        
         children: [
           if (!permisos.esInvitado)
-          ListTile(
-            leading: const Icon(Icons.badge_outlined),
-            title: const Text('Editar nombre / alias'),
-            onTap: () async {
-              Navigator.pop(context);
-              await mostrarDialogoEditarNombre(this.context);
-            },
-          ),
+            ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Editar nombre / alias'),
+              onTap: () async {
+                Navigator.pop(context);
+                await mostrarDialogoEditarNombre(this.context);
+              },
+            ),
           if (password)
             ListTile(
               leading: const Icon(Icons.lock_outline, color: _accent),
@@ -400,9 +398,11 @@ class _HomePageState extends State<HomePage> {
     }
     if (section.$1 == 'Notificaciones') {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const NotificacionesPage(),),
-        );
-        return;
+        MaterialPageRoute<void>(
+          builder: (_) => const NotificacionesPage(),
+        ),
+      );
+      return;
     }
 
     if (section.$1 == 'Estatus') {
