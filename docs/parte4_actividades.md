@@ -59,11 +59,11 @@ Los archivos se crean cuando les toque su fase, no antes.
 - [ ] Que las reglas de Firestore solo dejen cambiar `moderacion` al administrador.
 
 ### Fase 3: priorización por zonas
-- [ ] `calculo_prioridad.dart`: puntaje por categoría, antigüedad, apoyos y cercanía; niveles crítica, alta, media y baja. Excluir resueltos y rechazados.
-- [ ] Agrupar por cuadrícula geográfica.
-- [ ] Prueba unitaria del cálculo.
-- [ ] Widgets: `ChipPrioridad`, `FiltroPrioridad`, `CapaZonas` (capa para `flutter_map`).
-- [ ] `ZonasPrioritariasScreen` y su acceso desde el inicio.
+- [x] `calculo_prioridad.dart`: puntaje por categoría, antigüedad, apoyos y cercanía; niveles crítica, alta, media y baja. Excluir resueltos y rechazados.
+- [x] Agrupar por cuadrícula geográfica.
+- [x] Prueba unitaria del cálculo.
+- [x] Widgets: `ChipPrioridad`, `FiltroPrioridad`, `CapaZonas` (capa para `flutter_map`).
+- [x] `ZonasPrioritariasScreen` y su acceso desde el inicio.
 
 ### Cierre
 - [ ] Revisar reglas de Firestore y Supabase (no están en el repo): permisos de administrador validados en el servidor y reintentos de subida permitidos.

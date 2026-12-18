@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../authentication/repository/authentication_repository.dart';
 import '../moderacion/screens/revision_imagenes_screen.dart';
+import '../prioridades/screens/zonas_prioritarias_screen.dart';
 import '../reportes/screens/categorias_screen.dart';
 import '../reportes/screens/mapa_reportes_screen.dart';
 import '../reportes/screens/reporte_screen.dart';
@@ -33,6 +34,7 @@ const _sections = <(String, IconData, String)>[
   ('Reportes', Icons.list_alt, 'Consulta de reportes'),
   ('Estadísticas', Icons.bar_chart_outlined, 'Resumen y métricas de reportes'),
   ('Desafíos', Icons.emoji_events_outlined, 'Metas y participación'),
+  ('Zonas prioritarias', Icons.priority_high, 'Problemas más urgentes'),
   ('Revisión de imágenes', Icons.image_search, 'Fotografías marcadas'),
 ];
 
@@ -362,6 +364,15 @@ class _HomePageState extends State<HomePage> {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => const RevisionImagenesScreen(),
+        ),
+      );
+      return;
+    }
+
+    if (section.$1 == 'Zonas prioritarias') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ZonasPrioritariasScreen(),
         ),
       );
       return;
