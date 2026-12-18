@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Excepción: keystore de debug compartido (contraseña pública "android")
+!debug.keystore

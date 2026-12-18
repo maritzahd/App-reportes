@@ -30,6 +30,16 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        // Keystore de debug compartido por el equipo: misma huella SHA para Google Sign-In.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
